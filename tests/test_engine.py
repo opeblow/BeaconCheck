@@ -115,3 +115,25 @@ def test_two_leg_error_reports_no_single_leg_explanation():
 
 def test_hand_verified_fixture_cases_pending_user_supplied_fixtures():
     pytest.skip('Awaiting user hand-solved traverses in tests/fixtures/')
+
+@pytest.mark.parametrize(
+    ('code', 'expected_name'),
+    [
+        (26331, 'Minna / UTM zone 31N'),
+        (26332, 'Minna / UTM zone 32N'),
+        (26391, 'Minna / Nigeria West Belt'),
+        (26392, 'Minna / Nigeria Mid Belt'),
+        (26393, 'Minna / Nigeria East Belt'),
+    ],
+)
+def test_supported_minna_epsg_codes_are_resolved_by_pyproj_registry(code, expected_name):
+    from engine.geodesy import resolve_epsg
+
+    assert resolve_epsg(code).name == expected_name
+
+
+def test_unknown_epsg_code_is_rejected():
+    from engine.geodesy import resolve_epsg
+
+    with pytest.raises(ValueError):
+        resolve_epsg(999999)
