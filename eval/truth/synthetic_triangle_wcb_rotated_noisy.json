@@ -1,0 +1,20 @@
+{
+  "sample_id": "synthetic_triangle_wcb_rotated_noisy",
+  "synthetic": true,
+  "variation": "rotated_noisy",
+  "image": "synthetic_triangle_wcb_rotated_noisy.png",
+  "legs": [
+    {
+      "bearing_dms": "0d00'00\"",
+      "distance_m": 300.0
+    },
+    {
+      "bearing_dms": "90d00'00\"",
+      "distance_m": 400.0
+    },
+    {
+      "bearing_dms": "233d07'48.3685\"",
+      "distance_m": 500.0
+    }
+  ]
+}

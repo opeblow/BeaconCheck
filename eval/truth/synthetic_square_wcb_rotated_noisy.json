@@ -1,0 +1,24 @@
+{
+  "sample_id": "synthetic_square_wcb_rotated_noisy",
+  "synthetic": true,
+  "variation": "rotated_noisy",
+  "image": "synthetic_square_wcb_rotated_noisy.png",
+  "legs": [
+    {
+      "bearing_dms": "0d00'00\"",
+      "distance_m": 100.0
+    },
+    {
+      "bearing_dms": "90d00'00\"",
+      "distance_m": 100.0
+    },
+    {
+      "bearing_dms": "180d00'00\"",
+      "distance_m": 100.0
+    },
+    {
+      "bearing_dms": "270d00'00\"",
+      "distance_m": 100.0
+    }
+  ]
+}

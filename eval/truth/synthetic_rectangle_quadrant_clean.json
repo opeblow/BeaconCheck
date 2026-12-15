@@ -1,0 +1,24 @@
+{
+  "sample_id": "synthetic_rectangle_quadrant_clean",
+  "synthetic": true,
+  "variation": "clean",
+  "image": "synthetic_rectangle_quadrant_clean.png",
+  "legs": [
+    {
+      "bearing_dms": "N 0d00'00\" E",
+      "distance_m": 100.0
+    },
+    {
+      "bearing_dms": "N 90d00'00\" E",
+      "distance_m": 100.0
+    },
+    {
+      "bearing_dms": "S 0d00'00\" E",
+      "distance_m": 99.0
+    },
+    {
+      "bearing_dms": "N 90d00'00\" W",
+      "distance_m": 101.0
+    }
+  ]
+}

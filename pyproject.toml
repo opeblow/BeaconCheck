@@ -7,16 +7,17 @@ name = "traverse-engine"
 version = "0.1.0"
 description = "Deterministic geodesy engine for closed bearing-and-distance traverses"
 requires-python = ">=3.11"
-dependencies = ["numpy>=1.26,<3", "pyproj>=3.6,<4"]
+dependencies = ["numpy>=1.26,<3", "pyproj>=3.6,<4", "opencv-python-headless>=4.9,<6"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<10", "ruff>=0.6,<1"]
 
 [tool.setuptools.packages.find]
-include = ["engine*"]
+include = ["engine*", "eval*"]
 
 [tool.setuptools.package-data]
 engine = ["data/*.geojson", "data/README.md"]
+eval = ["samples/*.png", "truth/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

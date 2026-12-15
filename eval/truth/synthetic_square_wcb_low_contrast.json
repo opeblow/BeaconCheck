@@ -1,0 +1,24 @@
+{
+  "sample_id": "synthetic_square_wcb_low_contrast",
+  "synthetic": true,
+  "variation": "low_contrast",
+  "image": "synthetic_square_wcb_low_contrast.png",
+  "legs": [
+    {
+      "bearing_dms": "0d00'00\"",
+      "distance_m": 100.0
+    },
+    {
+      "bearing_dms": "90d00'00\"",
+      "distance_m": 100.0
+    },
+    {
+      "bearing_dms": "180d00'00\"",
+      "distance_m": 100.0
+    },
+    {
+      "bearing_dms": "270d00'00\"",
+      "distance_m": 100.0
+    }
+  ]
+}

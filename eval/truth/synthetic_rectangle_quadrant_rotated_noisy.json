@@ -1,0 +1,24 @@
+{
+  "sample_id": "synthetic_rectangle_quadrant_rotated_noisy",
+  "synthetic": true,
+  "variation": "rotated_noisy",
+  "image": "synthetic_rectangle_quadrant_rotated_noisy.png",
+  "legs": [
+    {
+      "bearing_dms": "N 0d00'00\" E",
+      "distance_m": 100.0
+    },
+    {
+      "bearing_dms": "N 90d00'00\" E",
+      "distance_m": 100.0
+    },
+    {
+      "bearing_dms": "S 0d00'00\" E",
+      "distance_m": 99.0
+    },
+    {
+      "bearing_dms": "N 90d00'00\" W",
+      "distance_m": 101.0
+    }
+  ]
+}
