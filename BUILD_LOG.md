@@ -8,7 +8,7 @@ Files: README.md, BUILD_LOG.md, .env.example, .gitignore, pyproject.toml, .githu
 Commit: c176c0fb801f69572eebdf35e281f635cbd9ed26
 
 
-## 2026-12-15 ? Phase 1: Geodesy engine
+## 2026-12-15 - Phase 1: Geodesy engine
 
 Built DMS whole-circle/quadrant parsing, leg components, closure and precision, Bowditch adjustment, coordinates, shoelace area, ranked distance/bearing slip candidates, common-slip tie-breaks, and EPSG/Nigeria-boundary plausibility checks. Added hand-computed analytical cases, property checks, seeded-error reporting, pending fixture marker, CRS/data provenance, and install/test/lint setup.
 
