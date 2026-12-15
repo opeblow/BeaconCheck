@@ -7,10 +7,15 @@ name = "traverse-engine"
 version = "0.1.0"
 description = "Deterministic geodesy engine for closed bearing-and-distance traverses"
 requires-python = ">=3.11"
-dependencies = ["numpy>=1.26,<3", "pyproj>=3.6,<4", "opencv-python-headless>=4.9,<6"]
+dependencies = [
+    "numpy>=1.26,<3", "pyproj>=3.6,<4", "opencv-python-headless>=4.9,<6",
+    "fastapi>=0.115,<1", "uvicorn[standard]>=0.30,<1", "PyJWT>=2.9,<3",
+    "pwdlib[argon2]>=0.2,<1", "psycopg[binary]>=3.2,<4", "reportlab>=4,<5",
+    "email-validator>=2,<3", "boto3>=1.35,<2",
+]
 
 [project.optional-dependencies]
-dev = ["pytest>=8,<10", "ruff>=0.6,<1"]
+dev = ["pytest>=8,<10", "ruff>=0.6,<1", "httpx>=0.27,<1"]
 
 [tool.setuptools.packages.find]
 include = ["engine*", "eval*"]

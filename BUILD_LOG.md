@@ -38,3 +38,13 @@ Phase 2 gate remains **live evaluation pending: no API key**. No live model requ
 Verification: `python -m pytest -q --tb=short --basetemp .pytest-temp` passed (49 passed, 1 skipped; hand-solved fixtures pending). Ruff lint and format checks passed. Tests ran on Python 3.14; Python 3.11 CI has not run locally. No real-model accuracy or latency has been measured.
 
 Phase 3 gate: **passed with the mock client**. No live model requests were made. Phase 2 live evaluation remains pending because there is no API key.
+
+## 2026-12-15 - Phase 4: API and data
+
+Added the FastAPI job service and versioned Postgres migration for users, jobs, documents, extraction passes, fields, confirmed legs, results, findings, and reports. SQLite runs only in the shared data adapter for local development/tests; Docker was not installed in this environment, so no local Postgres container was started. Production requires Postgres and S3-compatible storage. Added local filesystem storage, Argon2 password hashing, signed HS256 sessions and upload grants, login rate limits, owner-filtered job access, SSE stage events, image preprocessing/storage, field review, confirmed-only deterministic compute, corrections, PDF/CSV export, and cascading job/account data deletion.
+
+Development fixture extraction runs only when both `APP_ENV=development` and the explicit `TRAVERSE_ENV=development` are set. Health identifies fixture mode; production API startup rejects the flag and injected non-Fireworks clients. Without a Fireworks key, health reports model access unavailable and extraction returns a specific 503 response. No live model calls were made.
+
+Verification: combined Python suite passed (57 passed, 1 skipped; hand-solved fixtures pending); Ruff lint and formatting passed. Playwright production-build fixture-flag test is part of Phase 5 verification. Postgres runtime was not exercised because Docker/Postgres was unavailable.
+
+Phase 4 gate: **passed against the local SQLite adapter**. The production Postgres target and live S3-compatible provider remain unverified in this environment.

@@ -15,3 +15,8 @@ test-results/
 *.py[cod]
 .ruff_cache/
 *.egg-info/
+.npm-cache/
+.local-objects/
+api/*.sqlite3
+.pytest-temp*/
+web/.pw-browsers/

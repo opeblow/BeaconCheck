@@ -51,4 +51,16 @@ The 1:5000 value is the configured default stated in the PRD. Its status as a re
 
 Traverse cannot confirm registration, ownership, overlaps, or authenticity. A country-boundary plausibility check is not a cadastral check. Consult the State Surveyor-General's office for charting and registration.
 
-Further setup, model, evaluation, API, deployment, privacy, and report documentation will be added as those phases pass their gates.
+## API and local data setup
+
+The API uses Postgres as its production database and applies versioned SQL migrations at startup. Docker is not installed in the current build environment, so SQLite is used only for local tests and development through the same database adapter. `DATABASE_URL` must target Postgres in production. Private images use an S3-compatible object-storage adapter in production and local filesystem storage in development/tests. Auth uses Argon2 password hashes and signed HS256 session tokens; login attempts are rate-limited. Session secrets and provider credentials are never returned in API responses.
+
+Copy `.env.example` to `.env`, then start local development with `uvicorn --env-file .env api.main:create_app --factory`. `APP_ENV=development` and the explicit `TRAVERSE_ENV=development` activate the scripted development fixture; the UI displays a persistent **Development fixture: not a real model result** banner. Production refuses to start with `TRAVERSE_ENV=development` and refuses injected fixture clients. Without `FIREWORKS_API_KEY`, production health reports model access unavailable and extraction returns a specific 503 error; it does not generate placeholder results. Never set the development flag in a production build.
+
+The API includes signup/login, health, job creation/listing, signed image upload, SSE extraction progress, job review, field confirmation, engine compute, correction, PDF/CSV export, job deletion, and account/data deletion. See [API implementation](api/main.py) and [Postgres migration](api/migrations/0001_initial.sql).
+
+## Web app and verification
+
+The Next.js app uses a paper/ink visual system, survey-orange action accent, muted pass/fail colors, accessible contrast, keyboard-operable review, and phone-first layouts. Run its Playwright suite with `cd web; npm test`; captured visual review artifacts are written under `web/screenshots/`.
+
+No live Fireworks call has been made. Model selection, real-model accuracy and latency remain unmeasured pending an API key. Hand-solved traverse fixtures and real sample-page evaluation remain pending user-supplied material.
