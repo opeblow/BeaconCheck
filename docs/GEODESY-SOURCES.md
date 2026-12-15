@@ -2,7 +2,7 @@
 
 ## Precision tolerance
 
-The engine default is configurable at 1:5000, following the PRD. The PRD cites a QGIS plugin for that value. The Survey Law text available from the Nigerian Institution of Surveyors describes a 1:3000 closing-error accuracy for parcel boundary surveys: [Survey Law, Part II, regulation 3](https://ingranigeria.org/wp-content/uploads/filr/1209/SURVEY%20LAW.pdf#page=16). Confirm the applicable current requirement and any survey-class variation before presenting the engine threshold as a regulatory standard. Until then, reports must call it the configured tolerance and must not claim statutory compliance.
+The engine default is configurable at 1:5000, following the PRD. The PRD cites a QGIS plugin for that value. A 1:3000 closing-error provision appears in Kogi State's *Survey Law* (Chapter S-17; KGSL No. 1 of 1991; Cap R10), subsidiary *Survey Regulations*, Part II, Regulation 3: [source PDF, page 16](https://ingranigeria.org/wp-content/uploads/filr/1209/SURVEY%20LAW.pdf#page=16). This is a jurisdiction-specific, unconfirmed candidate, not the product default or a nationwide Nigerian tolerance. See [tolerance notes](TOLERANCE_NOTES.md). Reports must state the active tolerance and its source, and must not claim statutory compliance based only on the comparison.
 
 ## EPSG identifiers
 
