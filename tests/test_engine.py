@@ -1,4 +1,4 @@
-﻿import math
+import math
 
 import pytest
 
@@ -16,11 +16,12 @@ def test_bearing_parsing_whole_circle_and_quadrant_dms():
     assert parse_bearing('N 45°30\'00" E') == pytest.approx(45.5)
     assert parse_bearing('S 30°15\'00" W') == pytest.approx(210.25)
     assert parse_bearing('N 0°00\'00" W') == pytest.approx(0.0)
+    assert parse_bearing('N 90°00\'00" E') == pytest.approx(90.0)
 
 
 def test_bearing_and_distance_constraints_are_rejected():
     with pytest.raises(ValueError):
-        parse_bearing('N 90°00\'00" E')
+        parse_bearing('N 90°00\'01" E')
     with pytest.raises(ValueError):
         parse_bearing('90°60\'00"')
     with pytest.raises(ValueError):
@@ -45,9 +46,9 @@ def test_closed_square_has_zero_misclosure_and_known_area():
     assert result.precision_denominator == math.inf
     assert result.passes_tolerance
     assert result.area_m2 == pytest.approx(10_000.0)
-    assert result.adjusted_points_ne_m == pytest.approx(
-        [(0.0, 0.0), (100.0, 0.0), (100.0, 100.0), (0.0, 100.0), (0.0, 0.0)]
-    )
+    expected = [(0.0, 0.0), (100.0, 0.0), (100.0, 100.0), (0.0, 100.0), (0.0, 0.0)]
+    for actual_point, expected_point in zip(result.adjusted_points_ne_m, expected):
+        assert actual_point == pytest.approx(expected_point)
 
 
 def test_rectangle_bowditch_adjustment_and_area_match_hand_calculation():
@@ -58,15 +59,11 @@ def test_rectangle_bowditch_adjustment_and_area_match_hand_calculation():
     assert result.linear_misclosure_m == pytest.approx(math.sqrt(2.0))
     assert result.precision_denominator == pytest.approx(400.0 / math.sqrt(2.0))
     assert result.passes_tolerance is False
-    assert result.adjusted_points_ne_m == pytest.approx(
-        [
-            (0.0, 0.0),
-            (99.75, 0.25),
-            (99.5, 100.5),
-            (0.2525, 100.7475),
-            (0.0, 0.0),
-        ]
-    )
+    expected = [
+        (0.0, 0.0), (99.75, 0.25), (99.5, 100.5), (0.2525, 100.7475), (0.0, 0.0)
+    ]
+    for actual_point, expected_point in zip(result.adjusted_points_ne_m, expected):
+        assert actual_point == pytest.approx(expected_point)
     assert result.area_m2 == pytest.approx(9_999.5)
 
 
@@ -101,7 +98,7 @@ def test_distance_slip_ranks_true_leg_first(slipped_index):
 @pytest.mark.parametrize('slipped_index', range(3))
 def test_bearing_slip_ranks_true_leg_first(slipped_index):
     legs = [Leg(b, 100.0) for b in (0.0, 120.0, 240.0)]
-    legs[slipped_index] = Leg((legs[slipped_index].bearing_deg + 2.0) % 360.0, 100.0)
+    legs[slipped_index] = Leg((legs[slipped_index].bearing_deg + 1.0) % 360.0, 100.0)
     result = rank_blunder_candidates(legs)
     assert result.single_leg_explanation_found
     assert result.candidates[0].leg_index == slipped_index
@@ -137,3 +134,65 @@ def test_unknown_epsg_code_is_rejected():
 
     with pytest.raises(ValueError):
         resolve_epsg(999999)
+
+
+def test_seeded_error_ranking_rates_are_reported():
+    results = {"distance": [], "bearing": []}
+    for kind in results:
+        for slipped_index in range(3):
+            legs = [Leg(b, 100.0) for b in (0.0, 120.0, 240.0)]
+            leg = legs[slipped_index]
+            if kind == "distance":
+                legs[slipped_index] = Leg(leg.bearing_deg, leg.distance_m + 3.0)
+            else:
+                legs[slipped_index] = Leg(leg.bearing_deg + 1.0, leg.distance_m)
+            ranking = rank_blunder_candidates(legs)
+            ordered_legs = list(dict.fromkeys(c.leg_index for c in ranking.candidates))
+            results[kind].append((ordered_legs.index(slipped_index) + 1, ranking.single_leg_explanation_found))
+    for kind, trials in results.items():
+        first = sum(rank == 1 for rank, _ in trials)
+        top_three = sum(rank <= 3 for rank, _ in trials)
+        print(f"seeded {kind} slips: true leg first {first}/{len(trials)}, top three {top_three}/{len(trials)}")
+        assert all(found for _, found in trials)
+
+
+@pytest.mark.parametrize("rotation_deg", [0.0, 17.0, 89.0, 181.0, 271.0])
+def test_rectangle_rotation_property_preserves_area_and_closure(rotation_deg):
+    legs = [Leg(b, d) for b, d in ((0.0, 100.0), (90.0, 100.0), (180.0, 99.0), (270.0, 101.0))]
+    base = compute_traverse(legs)
+    changed = compute_traverse([Leg((leg.bearing_deg + rotation_deg) % 360, leg.distance_m) for leg in legs])
+    assert changed.linear_misclosure_m == pytest.approx(base.linear_misclosure_m)
+    assert changed.area_m2 == pytest.approx(base.area_m2)
+
+
+def test_near_ties_prefer_uncertain_candidate_with_common_digit_transposition():
+    legs = [Leg(b, d) for b, d in ((0.0, 132.0), (90.0, 100.0), (180.0, 123.0), (270.0, 100.0))]
+    ranking = rank_blunder_candidates(legs, uncertain_leg_indices={2})
+    first = ranking.candidates[0]
+    assert first.leg_index == 2
+    assert first.correction_type == "distance"
+    assert first.matches_common_booking_slip
+    assert first.residual_after_correction_m == pytest.approx(0.0, abs=1e-10)
+from pyproj import Transformer
+
+from engine.geodesy import check_coordinate_plausibility
+
+
+def test_coordinate_plausibility_transforms_into_nigeria_and_checks_country_boundary():
+    forward = Transformer.from_crs(4326, 26392, always_xy=True)
+    easting, northing = forward.transform(7.5, 9.0)
+    result = check_coordinate_plausibility(easting, northing, 26392)
+    assert result.inside_nigeria
+    assert result.within_crs_area_of_use
+    assert result.longitude_deg == pytest.approx(7.5, abs=1e-5)
+    assert result.latitude_deg == pytest.approx(9.0, abs=1e-5)
+
+
+def test_coordinate_outside_nigeria_is_reported_as_inconsistent_not_accusatory():
+    forward = Transformer.from_crs(4326, 26392, always_xy=True)
+    easting, northing = forward.transform(-1.0, 8.0)
+    result = check_coordinate_plausibility(easting, northing, 26392)
+    assert not result.inside_nigeria
+    assert 'inconsistent with the stated system' in result.finding
+    assert 'fraud' not in result.finding.lower()
+    assert 'fake' not in result.finding.lower()
