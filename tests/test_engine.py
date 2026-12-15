@@ -139,18 +139,31 @@ def test_unknown_epsg_code_is_rejected():
 
 def test_seeded_error_ranking_rates_are_reported():
     short_bearing = math.degrees(math.atan2(-400.0, -300.0)) % 360.0
+    pythagorean = [Leg(0.0, 300.0), Leg(90.0, 400.0), Leg(short_bearing, 500.0)]
+    bearing_3_4 = math.degrees(math.atan2(4.0, 3.0))
+    bearing_5_minus_12 = math.degrees(math.atan2(-12.0, 5.0)) % 360.0
+    non_right_triangle = [
+        Leg(bearing_3_4, 5.0), Leg(bearing_5_minus_12, 13.0), Leg(135.0, math.sqrt(128.0))
+    ]
     base_traverses = [
-        [Leg(0.0, 300.0), Leg(90.0, 400.0), Leg(short_bearing, 500.0)],
-        [Leg(28.0, 300.0), Leg(118.0, 400.0), Leg((short_bearing + 28.0) % 360.0, 500.0)],
+        (traverse, 3.0) for traverse in (
+            pythagorean,
+            [Leg((x.bearing_deg + 28.0) % 360.0, x.distance_m) for x in pythagorean],
+        )
+    ] + [
+        (traverse, 0.3) for traverse in (
+            non_right_triangle,
+            [Leg((x.bearing_deg + 28.0) % 360.0, x.distance_m) for x in non_right_triangle],
+        )
     ]
     results = {"distance": [], "bearing": []}
     for kind in ("distance", "bearing"):
-        for template in base_traverses:
+        for template, distance_slip in base_traverses:
             for slipped_index in range(len(template)):
                 legs = list(template)
                 leg = legs[slipped_index]
                 if kind == "distance":
-                    legs[slipped_index] = Leg(leg.bearing_deg, leg.distance_m + 3.0)
+                    legs[slipped_index] = Leg(leg.bearing_deg, leg.distance_m + distance_slip)
                 else:
                     legs[slipped_index] = Leg(leg.bearing_deg + 1.0, leg.distance_m)
                 ranking = rank_blunder_candidates(legs)
