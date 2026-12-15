@@ -1,9 +1,11 @@
 import math
 
 import pytest
+from pyproj import Transformer
 
 from engine.geodesy import (
     Leg,
+    check_coordinate_plausibility,
     compute_traverse,
     leg_components,
     parse_bearing,
@@ -136,26 +138,30 @@ def test_unknown_epsg_code_is_rejected():
 
 
 def test_seeded_error_ranking_rates_are_reported():
+    short_bearing = math.degrees(math.atan2(-400.0, -300.0)) % 360.0
+    base_traverses = [
+        [Leg(0.0, 300.0), Leg(90.0, 400.0), Leg(short_bearing, 500.0)],
+        [Leg(28.0, 300.0), Leg(118.0, 400.0), Leg((short_bearing + 28.0) % 360.0, 500.0)],
+    ]
     results = {"distance": [], "bearing": []}
     for kind in ("distance", "bearing"):
-        for slipped_index in range(3):
-            legs = [Leg(b, 100.0) for b in (0.0, 120.0, 240.0)]
-            leg = legs[slipped_index]
-            if kind == "distance":
-                legs[slipped_index] = Leg(leg.bearing_deg, leg.distance_m + 3.0)
-            else:
-                legs[slipped_index] = Leg(leg.bearing_deg + 1.0, leg.distance_m)
-            ranking = rank_blunder_candidates(legs)
-            ordered_legs = list(dict.fromkeys(c.leg_index for c in ranking.candidates))
-            results[kind].append(
-                (ordered_legs.index(slipped_index) + 1, ranking.single_leg_explanation_found)
-            )
+        for template in base_traverses:
+            for slipped_index in range(len(template)):
+                legs = list(template)
+                leg = legs[slipped_index]
+                if kind == "distance":
+                    legs[slipped_index] = Leg(leg.bearing_deg, leg.distance_m + 3.0)
+                else:
+                    legs[slipped_index] = Leg(leg.bearing_deg + 1.0, leg.distance_m)
+                ranking = rank_blunder_candidates(legs)
+                ordered_legs = list(dict.fromkeys(c.leg_index for c in ranking.candidates))
+                results[kind].append(
+                    (ordered_legs.index(slipped_index) + 1, ranking.single_leg_explanation_found)
+                )
     for kind, trials in results.items():
         first = sum(rank == 1 for rank, _ in trials)
         top_three = sum(rank <= 3 for rank, _ in trials)
-        print(
-            f"seeded {kind} slips: true leg first {first}/{len(trials)}, top three {top_three}/{len(trials)}"
-        )
+        print(f"seeded {kind} slips: true leg first {first}/{len(trials)}, top three {top_three}/{len(trials)}")
         assert all(found for _, found in trials)
 
 
@@ -178,11 +184,6 @@ def test_near_ties_prefer_uncertain_candidate_with_common_digit_transposition():
     assert first.correction_type == "distance"
     assert first.matches_common_booking_slip
     assert first.residual_after_correction_m == pytest.approx(0.0, abs=1e-10)
-
-
-from pyproj import Transformer
-
-from engine.geodesy import check_coordinate_plausibility
 
 
 def test_coordinate_plausibility_transforms_into_nigeria_and_checks_country_boundary():
