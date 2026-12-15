@@ -2,14 +2,14 @@
 
 Traverse reads survey field books and plans, extracts closed bearing-and-distance traverses, computes them with a deterministic geodesy engine, and reports verification findings.
 
-**Current status:** Phase 1 geodesy engine is complete. Phase 2 gate remains **live evaluation pending: no API key**. Phase 3 extraction pipeline is implemented against a mockable `ModelClient`; its mock-test gate is being verified. No real-model accuracy or latency has been measured and no model has been selected.
+**Current status:** Phases 1–5 are implemented and their local gates pass. Phase 2 live evaluation remains **pending: no API key**. Phase 3 extraction is exercised with a mockable `ModelClient`; Phase 4's API lifecycle tests use the mock client; Phase 5 Playwright flows use the explicitly flagged development fixture. No real-model accuracy or latency has been measured and no model has been selected.
 
 ## Repository layout
 
 - `engine/`: deterministic traverse calculations and CRS plausibility checks
 - `engine/extraction.py`, `engine/model_client.py`: validated scan extraction and the narrow vision model boundary
-- `api/`: planned FastAPI application and persistence
-- `web/`: planned Next.js and TypeScript interface
+- `api/`: FastAPI application, shared data layer, PostgreSQL migration, and object storage adapters
+- `web/`: Next.js and TypeScript interface with Playwright flows and reviewed screenshots
 - `eval/`: synthetic image generation and Fireworks vision-model evaluation harness
 - `docs/`: product and technical notes
 - `tests/fixtures/`: hand-verified, synthetic or consented traverse fixtures
@@ -37,7 +37,7 @@ Language models will read images and write explanations. They will not compute o
 
 The deterministic seeded-error tests used 12 distance-slip cases and 12 bearing-slip cases across two analytically closed traverse shapes. The true leg ranked first in 10/12 cases and in the top three in 12/12 for each slip type. These are small synthetic engine checks, not extraction accuracy or field performance measurements. Pytest reports the measured rates when run with `-s`.
 
-The hand-solved fixture test is pending user-provided cases. Until then, engine checks use analytical cases only.
+The hand-solved fixture test is pending user-provided cases. When they are added under `tests/fixtures/`, run them first; any failure is an engine bug and expected values must not be changed to hide it. Until then, engine checks use analytical cases only.
 
 ## Extraction evaluation status
 
@@ -61,6 +61,6 @@ The API includes signup/login, health, job creation/listing, signed image upload
 
 ## Web app and verification
 
-The Next.js app uses a paper/ink visual system, survey-orange action accent, muted pass/fail colors, accessible contrast, keyboard-operable review, and phone-first layouts. Run its Playwright suite with `cd web; npm test`; captured visual review artifacts are written under `web/screenshots/`.
+The Next.js app uses a paper/ink visual system, survey-orange action accent, muted pass/fail colors, accessible contrast, keyboard-operable review, and phone-first layouts. Run its Playwright suite with `cd web; npm test`; 40 screen/state captures at phone and laptop sizes, plus a phone scan-view capture, are stored in `web/screenshots/phone/` and `web/screenshots/laptop/`. Contact sheets reviewed for the Phase 5 gate are in `web/screenshots/review/`.
 
 No live Fireworks call has been made. Model selection, real-model accuracy and latency remain unmeasured pending an API key. Hand-solved traverse fixtures and real sample-page evaluation remain pending user-supplied material.

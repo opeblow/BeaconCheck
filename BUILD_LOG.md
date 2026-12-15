@@ -29,7 +29,7 @@ Verification: editable install succeeded; Ruff lint/format passed; 40 tests pass
 Files: eval/README.md, eval/__init__.py, eval/generate_synthetic.py, eval/harness.py, eval/samples/*.png, eval/truth/*.json, tests/test_eval.py, README.md, pyproject.toml.
 Implementation commit: b7f2025d5192aa68524588aed76c231164a7fe6b
 
-## 2026-12-15 - Phase 3: Extraction pipeline (mock gate verification in progress)
+## 2026-12-15 - Phase 3: Extraction pipeline
 
 Added a narrow `ModelClient.vision_read` protocol and Fireworks adapter that reads `FIREWORKS_API_KEY` and `FIREWORKS_MODEL` from environment or `.env`, with explicit missing-configuration errors. The extraction path validates image format, dimensions and size; runs OpenCV denoising and adaptive thresholding; discovers layout row regions; invokes three concurrent extraction passes; strictly validates response shape and bounds; preserves per-field disagreement as uncertain; validates bearing/distance constraints; and makes targeted field rereads. Reports carry every field's bounding box and tolerance value/source metadata. Added scripted mock coverage for agreement, disagreement, malformed JSON/schema, timeouts, rate-limit failures, and constraint violations. Hand-solved fixture test remains pending user-provided fixtures.
 
@@ -48,3 +48,11 @@ Development fixture extraction runs only when both `APP_ENV=development` and the
 Verification: combined Python suite passed (57 passed, 1 skipped; hand-solved fixtures pending); Ruff lint and formatting passed. Playwright production-build fixture-flag test is part of Phase 5 verification. Postgres runtime was not exercised because Docker/Postgres was unavailable.
 
 Phase 4 gate: **passed against the local SQLite adapter**. The production Postgres target and live S3-compatible provider remain unverified in this environment.
+
+## 2026-12-15 - Phase 5: Web app
+
+Built the Next.js and TypeScript web app with paper/ink design tokens, one survey-orange accent, pass/fail colors, accessible contrast, visible keyboard focus, and phone-first upload/review. Added reusable status, finding, export, overlay and editable-table components; Home/upload, Review, Result, Jobs, and Settings screens; source-linked bounding-box overlays, uncertain-cell ordering and disabled confirm-all control; adjusted traverse plot with raw and adjusted lines, exaggerated orange misclosure vector and beacon labels; tolerance source and account/data deletion controls. Development fixture screens retain the persistent “Development fixture: not a real model result” banner.
+
+Verification: `npm test` passed all 5 Playwright tests, including the mock-fixture upload/review/compute/report lifecycle, uncertain-cell confirmation guard, production fixture-flag build rejection, 4.5:1 contrast check, and 40 screen/state captures at 390px and 1440px plus the phone scan-view capture. `npm run build` passed (Next.js production build and TypeScript). Reviewed full screen captures and contact sheets for Home, Review, Result, Jobs and Settings at both viewport sizes. Simplified empty-state copy where it repeated the surrounding panel; no remaining screen appeared templated or cramped in the reviewed captures.
+
+Phase 5 gate: **passed**. Screenshots are in `web/screenshots/phone/` and `web/screenshots/laptop/`; visual review sheets are in `web/screenshots/review/`. No live model calls or real-model accuracy/latency measurements have been made. Phase 2 remains **live evaluation pending: no API key**; hand-solved fixtures and real sample pages remain pending user-provided inputs.
