@@ -2,11 +2,12 @@
 
 Traverse reads survey field books and plans, extracts closed bearing-and-distance traverses, computes them with a deterministic geodesy engine, and reports verification findings.
 
-**Current status:** Phase 1 geodesy engine is complete. Phase 2 has a synthetic image evaluation harness; live model accuracy and latency have not been measured. API and web application remain later phases.
+**Current status:** Phase 1 geodesy engine is complete. Phase 2 gate remains **live evaluation pending: no API key**. Phase 3 extraction pipeline is implemented against a mockable `ModelClient`; its mock-test gate is being verified. No real-model accuracy or latency has been measured and no model has been selected.
 
 ## Repository layout
 
 - `engine/`: deterministic traverse calculations and CRS plausibility checks
+- `engine/extraction.py`, `engine/model_client.py`: validated scan extraction and the narrow vision model boundary
 - `api/`: planned FastAPI application and persistence
 - `web/`: planned Next.js and TypeScript interface
 - `eval/`: synthetic image generation and Fireworks vision-model evaluation harness
@@ -28,6 +29,10 @@ The engine computes northing/easting components, misclosure, precision against a
 
 Language models will read images and write explanations. They will not compute or adjust survey values.
 
+## Included boundary data
+
+`engine/data/nigeria_admin0.geojson` is the geoBoundaries gbOpen Nigeria ADM0 boundary (boundary ID `NGA-ADM0-39225661`, represented year 2022), attributed by geoBoundaries to GRID3. The checked-in 311,634-byte file came from the fixed snapshot [download URL](https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/NGA/ADM0/geoBoundaries-NGA-ADM0.geojson); its [metadata record](https://www.geoboundaries.org/api/current/gbOpen/NGA/ADM0/) identifies the license as Creative Commons Attribution 4.0 International (CC BY 4.0). Redistribution is permitted under that license with attribution. Attribution: geoBoundaries / GRID3. This is a plausibility boundary, not a legal cadastral boundary. See [data notes](engine/data/README.md).
+
 ## Measured engine checks
 
 The deterministic seeded-error tests used 12 distance-slip cases and 12 bearing-slip cases across two analytically closed traverse shapes. The true leg ranked first in 10/12 cases and in the top three in 12/12 for each slip type. These are small synthetic engine checks, not extraction accuracy or field performance measurements. Pytest reports the measured rates when run with `-s`.
@@ -38,7 +43,7 @@ The hand-solved fixture test is pending user-provided cases. Until then, engine 
 
 The evaluation harness includes nine explicitly synthetic raster pages: three analytically specified traverse tables rendered in clean, rotated/noisy, and low-contrast variants. It compares exact bearing text and distances within 0.001 m, reports wrong predicted field values, per-call failures, and mean latency. Synthetic performance does not establish accuracy on real field books.
 
-Run `python -m eval.harness --dry-run` to verify data loading and see the unmeasured table. To measure candidates, add `FIREWORKS_API_KEY` to the ignored local `.env` file and run `python -m eval.harness`. The key is never included in output. Candidate model selection is pending measured evaluation; no accuracy or latency result is currently available. See [evaluation instructions](eval/README.md).
+Run `python -m eval.harness --dry-run` to verify data loading and see the unmeasured table. Live evaluation is pending because no API key is available. No live calls have been made, and no model selection, accuracy, or latency result is available. See [evaluation instructions](eval/README.md).
 
 ## Trust and limits
 

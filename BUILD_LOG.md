@@ -16,7 +16,7 @@ Measured seeded ranking: distance slips true leg first 10/12 and top three 12/12
 
 Files: engine/geodesy.py, engine/__init__.py, engine/data/nigeria_admin0.geojson, engine/data/README.md, tests/test_engine.py, tests/fixtures/README.md, pyproject.toml, .github/workflows/ci.yml, README.md, docs/GEODESY-SOURCES.md, .gitignore, api/.gitkeep, web/.gitkeep, eval/.gitkeep.
 
-Open item: tolerance default remains the PRD's configurable 1:5000; statutory standard/class variations need confirmation before reports claim legal compliance.
+Open item: tolerance default remains the PRD's configurable 1:5000; statutory standard/class variations need confirmation before reports claim legal compliance. See `docs/TOLERANCE_NOTES.md` for the exact Kogi State provision recorded as an unconfirmed candidate.
 Commit: 15d1689a839c6c5488aab4120f5893cf32f67740
 
 
@@ -24,7 +24,17 @@ Commit: 15d1689a839c6c5488aab4120f5893cf32f67740
 
 Built a Fireworks multimodal evaluation harness, strict JSON parsing, per-field exact/tolerance scoring, wrong-value and failure accounting, latency reporting, and nine generated synthetic table images with separate ground truth. Added mocked inference success/failure tests and run instructions. OpenCV was added for deterministic synthetic image rendering and planned scan preprocessing; its rationale is also in the implementation commit message.
 
-Verification: editable install succeeded; Ruff lint/format passed; 40 tests passed and 1 hand-solved fixture test skipped. Dry-run loaded the synthetic set and printed all model metrics as not measured. No live Fireworks requests were made; model ranking and real-page accuracy remain unverified. Phase 2 gate is pending a local API key and measured evaluation. Seeded engine ranking remains distance first 10/12 and top three 12/12; bearing first 10/12 and top three 12/12.
+Verification: editable install succeeded; Ruff lint/format passed; 40 tests passed and 1 hand-solved fixture test skipped. Dry-run loaded the synthetic set and printed all model metrics as not measured. No live Fireworks requests were made; model ranking and real-page accuracy remain unverified. Phase 2 gate: **live evaluation pending: no API key**. Seeded engine ranking remains distance first 10/12 and top three 12/12; bearing first 10/12 and top three 12/12.
 
 Files: eval/README.md, eval/__init__.py, eval/generate_synthetic.py, eval/harness.py, eval/samples/*.png, eval/truth/*.json, tests/test_eval.py, README.md, pyproject.toml.
 Implementation commit: b7f2025d5192aa68524588aed76c231164a7fe6b
+
+## 2026-12-15 - Phase 3: Extraction pipeline (mock gate verification in progress)
+
+Added a narrow `ModelClient.vision_read` protocol and Fireworks adapter that reads `FIREWORKS_API_KEY` and `FIREWORKS_MODEL` from environment or `.env`, with explicit missing-configuration errors. The extraction path validates image format, dimensions and size; runs OpenCV denoising and adaptive thresholding; discovers layout row regions; invokes three concurrent extraction passes; strictly validates response shape and bounds; preserves per-field disagreement as uncertain; validates bearing/distance constraints; and makes targeted field rereads. Reports carry every field's bounding box and tolerance value/source metadata. Added scripted mock coverage for agreement, disagreement, malformed JSON/schema, timeouts, rate-limit failures, and constraint violations. Hand-solved fixture test remains pending user-provided fixtures.
+
+Phase 2 gate remains **live evaluation pending: no API key**. No live model requests, selected model, or real-model accuracy/latency measurement. Boundary data provenance is documented: geoBoundaries / GRID3, Nigeria ADM0 represented 2022, CC BY 4.0; source and snapshot URLs are in README and `engine/data/README.md`. The 1:3000 figure is documented only as an unconfirmed Kogi State candidate in `docs/TOLERANCE_NOTES.md`.
+
+Verification: `python -m pytest -q --tb=short --basetemp .pytest-temp` passed (49 passed, 1 skipped; hand-solved fixtures pending). Ruff lint and format checks passed. Tests ran on Python 3.14; Python 3.11 CI has not run locally. No real-model accuracy or latency has been measured.
+
+Phase 3 gate: **passed with the mock client**. No live model requests were made. Phase 2 live evaluation remains pending because there is no API key.
