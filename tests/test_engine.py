@@ -143,15 +143,19 @@ def test_seeded_error_ranking_rates_are_reported():
     bearing_3_4 = math.degrees(math.atan2(4.0, 3.0))
     bearing_5_minus_12 = math.degrees(math.atan2(-12.0, 5.0)) % 360.0
     non_right_triangle = [
-        Leg(bearing_3_4, 5.0), Leg(bearing_5_minus_12, 13.0), Leg(135.0, math.sqrt(128.0))
+        Leg(bearing_3_4, 5.0),
+        Leg(bearing_5_minus_12, 13.0),
+        Leg(135.0, math.sqrt(128.0)),
     ]
     base_traverses = [
-        (traverse, 3.0) for traverse in (
+        (traverse, 3.0)
+        for traverse in (
             pythagorean,
             [Leg((x.bearing_deg + 28.0) % 360.0, x.distance_m) for x in pythagorean],
         )
     ] + [
-        (traverse, 0.3) for traverse in (
+        (traverse, 0.3)
+        for traverse in (
             non_right_triangle,
             [Leg((x.bearing_deg + 28.0) % 360.0, x.distance_m) for x in non_right_triangle],
         )
@@ -174,7 +178,9 @@ def test_seeded_error_ranking_rates_are_reported():
     for kind, trials in results.items():
         first = sum(rank == 1 for rank, _ in trials)
         top_three = sum(rank <= 3 for rank, _ in trials)
-        print(f"seeded {kind} slips: true leg first {first}/{len(trials)}, top three {top_three}/{len(trials)}")
+        print(
+            f"seeded {kind} slips: true leg first {first}/{len(trials)}, top three {top_three}/{len(trials)}"
+        )
         assert all(found for _, found in trials)
 
 

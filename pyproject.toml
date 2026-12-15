@@ -1,7 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "traverse-engine"
 version = "0.1.0"
+description = "Deterministic geodesy engine for closed bearing-and-distance traverses"
 requires-python = ">=3.11"
+dependencies = ["numpy>=1.26,<3", "pyproj>=3.6,<4"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10", "ruff>=0.6,<1"]
+
+[tool.setuptools.packages.find]
+include = ["engine*"]
+
+[tool.setuptools.package-data]
+engine = ["data/*.geojson", "data/README.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

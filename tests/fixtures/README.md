@@ -1,0 +1,1 @@
+﻿Hand-solved traverse fixtures have not yet been supplied. The fixture test is skipped until those cases are added. Fixtures must be hand-verified and synthetic or shared with consent; do not add client plans, real plan numbers, names, or personal data.
