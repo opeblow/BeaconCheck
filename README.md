@@ -2,7 +2,7 @@
 
 Traverse reads survey field books and plans, extracts closed bearing-and-distance traverses, computes them with a deterministic geodesy engine, and reports verification findings.
 
-**Current status:** Phases 1–5 are implemented and their local gates pass. Phase 2 live evaluation remains **pending: no API key**. Phase 3 extraction is exercised with a mockable `ModelClient`; Phase 4's API lifecycle tests use the mock client; Phase 5 Playwright flows use the explicitly flagged development fixture. No real-model accuracy or latency has been measured and no model has been selected.
+**Current status:** Phases 1–7 have passed the repository-local gates described in `BUILD_LOG.md`; Phase 8 readiness actions are documented. Phase 2 live evaluation remains **pending: no API key**. Phase 3 extraction and Phase 4 API lifecycle tests use mock clients; Phase 5 Playwright flows use the explicitly flagged development fixture. No real-model accuracy or latency has been measured and no model has been selected. Postgres migration and cloud deployment remain unverified until run by the owner.
 
 ## Repository layout
 
@@ -64,3 +64,50 @@ The API includes signup/login, health, job creation/listing, signed image upload
 The Next.js app uses a paper/ink visual system, survey-orange action accent, muted pass/fail colors, accessible contrast, keyboard-operable review, and phone-first layouts. Run its Playwright suite with `cd web; npm test`; 40 screen/state captures at phone and laptop sizes, plus a phone scan-view capture, are stored in `web/screenshots/phone/` and `web/screenshots/laptop/`. Contact sheets reviewed for the Phase 5 gate are in `web/screenshots/review/`.
 
 No live Fireworks call has been made. Model selection, real-model accuracy and latency remain unmeasured pending an API key. Hand-solved traverse fixtures and real sample-page evaluation remain pending user-supplied material.
+
+## Phases 6–8: exports, hardening and readiness
+
+Phase 6 adds Verify-mode closure, stated-area and internal consistency checks, plus CRS plausibility findings. PDF reports and computation sheets include the limits statement, source scan or extracted values, formulas/inputs, and tolerance source. CSV coordinates use a round-trip representation. Phase 7 adds the targeted failure tests, a conditional Postgres migration integration test, deployment configuration and scripts. See [DEPLOY.md](DEPLOY.md). Phase 8's itemized owner checklist is in [docs/READY.md](docs/READY.md).
+
+### Setup and commands
+
+Requires Python 3.11+, Node.js/npm and a modern browser for Playwright. For local API and web development, copy `.env.example` to `.env`, keep `APP_ENV=development` and `TRAVERSE_ENV=development`, then run:
+
+```powershell
+python -m pip install -e ".[dev]"
+uvicorn --env-file .env api.main:create_app --factory --reload
+```
+
+In another terminal:
+
+```powershell
+cd web
+npm ci
+npm run dev
+```
+
+For a local fixture banner outside Playwright, create `web/.env.local` with `NEXT_PUBLIC_API_URL=http://127.0.0.1:8000`, `NEXT_PUBLIC_APP_ENV=development`, and `NEXT_PUBLIC_TRAVERSE_ENV=development` to match the API fixture flag.
+
+The fixture mode is local development only and always displays **Development fixture: not a real model result**. Production refuses the fixture flag. Production requires PostgreSQL and S3-compatible storage; SQLite and filesystem storage are for local tests/development only. If the Fireworks key is absent, the production API starts, `/health` reports model access unavailable, and extraction returns a specific error. Set `FIREWORKS_API_KEY` and `FIREWORKS_MODEL` in `.env` for live calls; never commit either secret.
+
+Run Python and browser tests from repository root with `python -m pytest -q --basetemp=.test-tmp` and `cd web; npm ci; npm test`. `npm run build` checks the production web build and its fixture-flag refusal. Run the hand-solved cases with `python scripts/check_fixtures.py`; this remains blocked until fixture JSON files are supplied. Run `python scripts/preflight.py` for service/key/test readiness checks. `python scripts/live_eval.py --dry-run` shows the planned request count/cost without provider calls. `python scripts/live_eval.py --max-calls 9` explicitly makes live calls if the key and model are configured. Its hard limit is 100 calls; the per-request cost estimate is only shown when `FIREWORKS_ESTIMATED_USD_PER_CALL` is set to a current price. The synthetic evaluation harness measures neither real-page performance nor survey compliance.
+
+### How this was built
+
+The project started before this session, and earlier phases may have been built outside Nexus. The repository does not establish that earlier work used Nexus. This session was run by Codex through the API-hosted workspace; the launcher identity and Nexus dashboard usage were not exposed, so no Nexus usage is claimed. AI assistance was material to implementation, code review, tests, documentation and deployment preparation. Tolerance decisions, independently hand-solved fixture values, sample-page authorization and truth labels, credentials, measurements, screenshots and final submission remain owner-supplied. Per-phase dates and session details are in `BUILD_LOG.md`.
+
+### Work completed this week and prior work
+
+Phases 1–5 are earlier repository work: deterministic geodesy, synthetic Phase 2 evaluation harness, mockable extraction pipeline, API/data lifecycle and Next.js app. This week's Phases 6–7 add verification findings, PDF/CSV exports, failure coverage, migration tests, deployment setup/runbook and readiness scripts. No live Fireworks evaluation, real-Postgres run, real sample-page assessment or Nexus usage is claimed.
+
+### Evaluation measurements
+
+| Evaluation | Cases | Accuracy | Latency | Status |
+|---|---:|---:|---:|---|
+| Live Fireworks model on synthetic pages | 9 | Not measured | Not measured | Pending: no API key; no model selected |
+| Real or consented sample pages | None supplied | Not measured | Not measured | Pending pages and independent ground truth |
+| Hand-solved engine fixtures | None supplied | Not measured | Not measured | Pending fixture files |
+
+### Limits
+
+Extraction has not been measured against a real model or real field pages. No surveyor has independently approved outputs, and no jurisdiction-specific legal compliance is claimed. The default 1:5000 tolerance is configurable per the PRD; the 1:3000 figure is only an unconfirmed candidate. Verify-mode coordinate plausibility is a reasonableness check, not cadastral registration or proof of ownership, authenticity or boundary location. Postgres migrations have a conditional integration test but have not run against a real Postgres service. Deployment configuration is prepared but has not been deployed. Review and confirm extracted values before relying on computations.

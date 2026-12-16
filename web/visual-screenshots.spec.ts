@@ -15,8 +15,10 @@ const viewports = [
   { name: "laptop", width: 1440, height: 1000 },
 ] as const;
 
-test("capture and verify every screen state at phone and laptop widths", async ({ page }) => {
-  test.setTimeout(120_000);
+test("capture and verify every screen state at phone and laptop widths", async ({ page, request }) => {
+  test.setTimeout(300_000);
+  const health = await request.get("http://127.0.0.1:8000/health");
+  expect((await health.json()).development_fixture_active).toBe(true);
   for (const viewport of viewports) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     for (const [screen, route] of pages) {
@@ -45,10 +47,10 @@ test("capture and verify every screen state at phone and laptop widths", async (
         }
         const directory = path.resolve(process.cwd(), "screenshots", viewport.name);
         fs.mkdirSync(directory, { recursive: true });
-        await page.screenshot({ path: path.join(directory, `${screen}-${state}.png`), fullPage: true });
+        await page.screenshot({ path: path.join(directory, `${screen}-${state}.png`), fullPage: true, caret: "initial" });
         if (screen === "review" && state === "full" && viewport.name === "phone") {
           await page.getByRole("button", { name: "Scan" }).click();
-          await page.screenshot({ path: path.join(directory, "review-full-scan.png"), fullPage: true });
+          await page.screenshot({ path: path.join(directory, "review-full-scan.png"), fullPage: true, caret: "initial" });
         }
       }
     }

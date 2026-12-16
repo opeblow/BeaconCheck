@@ -7,10 +7,15 @@ import { API, token } from "@/lib/api";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const [fixture, setFixture] = useState(false);
+  const fixtureDeclared = process.env.NEXT_PUBLIC_APP_ENV === "development" &&
+    process.env.NEXT_PUBLIC_TRAVERSE_ENV === "development";
+  const [fixture, setFixture] = useState(fixtureDeclared);
   const [email, setEmail] = useState("");
   useEffect(() => {
-    fetch(`${API}/health`).then((r) => r.json()).then((health) => setFixture(Boolean(health.development_fixture_active))).catch(() => setFixture(false));
+    fetch(`${API}/health`)
+      .then((r) => r.json())
+      .then((health) => setFixture(Boolean(health.development_fixture_active)))
+      .catch(() => setFixture(fixtureDeclared));
     const session = token();
     if (session) fetch(`${API}/auth/me`, { headers: { Authorization: `Bearer ${session}` } }).then((r) => r.ok ? r.json() : null).then((user) => setEmail(user?.email ?? "")).catch(() => setEmail(""));
     const refreshAuth = () => {

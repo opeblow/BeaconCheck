@@ -118,6 +118,10 @@ class ExtractionError(RuntimeError):
     pass
 
 
+class ProviderRateLimitError(ExtractionError):
+    pass
+
+
 def _strict_parse(raw: str) -> list[dict[str, Any]]:
     try:
         value = json.loads(raw)

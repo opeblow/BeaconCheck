@@ -26,3 +26,22 @@ Model accuracy and latency are **not measured** until live requests run with a c
 ## Reproducibility and limits
 
 The synthetic generator creates its pages locally with OpenCV and records truth separately from the image. It uses no client plans or personal data. API latency includes network and provider time and is only descriptive for the specific run. This harness does not establish production accuracy, survey compliance, or the reliability of downstream extraction on handwriting or arbitrary scans.
+
+## Adding authorized real or consented pages
+
+Place each PNG/JPEG in `eval/samples/` and one matching JSON record in `eval/truth/`. Each record needs a unique `sample_id`, the safe image basename in `image`, and an ordered `legs` array with `bearing_dms` strings and positive `distance_m` numbers:
+
+```json
+{
+  "sample_id": "consented-page-001",
+  "synthetic": false,
+  "variation": "handwritten",
+  "image": "consented-page-001.jpg",
+  "legs": [
+    {"bearing_dms": "0d00'00\"", "distance_m": 100.0},
+    {"bearing_dms": "90d00'00\"", "distance_m": 100.0}
+  ]
+}
+```
+
+Truth must be independently checked and match the expected visible rows. Keep the source and authorization record outside the public repository; commit only pages explicitly authorized for public release and remove identifying details.

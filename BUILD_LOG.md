@@ -68,3 +68,13 @@ Verification: Python suite passed (65 passed, 2 skipped; no hand-solved fixtures
 Phase 6 gate: **passed for the local mock/SQLite path**. Postgres runtime, real model results, real sample pages and fixture results remain unverified or pending owner input.
 
 Phase 6 follow-up review: preserved the uploaded source image's aspect ratio in PDF reports and made successful Verify findings use the approved “could not confirm” wording. Re-ran the Python suite: 65 passed, 2 skipped. Visual PDF previews were re-rendered and inspected.
+
+## 2026-12-16 - Phase 7: Hardening and deployment readiness
+
+Session agent: Codex (GPT-6). Launcher: API-hosted Codex workspace; Nexus launcher identity and dashboard usage were not exposed, so no Nexus usage is claimed. Earlier phases may have been built outside Nexus.
+
+Added API end-to-end cases for a timed-out/killed mock call, malformed JSON, provider 429 retry/failure, corrupt and oversized scans, and expired sessions. Kept the production API/build fixture-flag refusal checks. Added idempotent SQLite migration coverage and an isolated-schema PostgreSQL migration test that skips unless `DATABASE_URL` is PostgreSQL. Added capped/dry-run Fireworks evaluation, per-fixture reporting, and environment preflight commands. Added Railway IaC for Postgres, private S3-compatible bucket and API settings, Vercel configuration, the deployment runbook, health and post-deploy smoke instructions. The wheel build includes `api/` and both packaged migrations.
+
+Verification: Python suite **65 passed, 2 skipped** (hand-solved fixture test and Postgres integration test; both require owner inputs). Playwright **5 passed**, including production-build refusal and all 40 phone/laptop screen-state captures. Next.js production build passed. Ruff lint and format checks passed. `python scripts/live_eval.py` refused with a plain missing-key message and made no provider request; `--dry-run` showed nine planned requests, hard cap 100, and zero provider requests. `scripts/preflight.py` ran its Python and Playwright suites successfully and correctly marked the absent model key, model selection, database and cloud storage as failures; the hand-solved fixtures were blocked. PostgreSQL was not run.
+
+Phase 7 local gate: **passed** for mock/SQLite/API and Playwright paths. Fireworks, actual Postgres, S3-compatible provider, Vercel/Railway deployment, real sample pages, hand-solved fixtures, and the post-deploy smoke test remain unverified or blocked on owner inputs/accounts.
