@@ -50,29 +50,43 @@ class Database:
             connection.close()
 
     def initialize(self) -> None:
-        migration = Path(__file__).parent / "migrations" / "0001_initial.sql"
-        content = migration.read_text(encoding="utf-8")
+        migration_dir = Path(__file__).parent / "migrations"
+        migrations = sorted(migration_dir.glob("[0-9][0-9][0-9][0-9]_*.sql"))
         if self.sqlite:
-            content = content.replace("JSONB", "TEXT").replace("UUID", "TEXT")
             with self.transaction() as connection:
                 connection.execute(
                     "CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)"
-                )
-                connection.executescript(content)
-                connection.execute(
-                    "INSERT OR IGNORE INTO schema_migrations(version,applied_at) VALUES(1,CURRENT_TIMESTAMP)"
                 )
         else:
             with self.transaction() as connection:
                 connection.execute(
                     "CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)"
                 )
+        for migration in migrations:
+            version = int(migration.name[:4])
+            if self.execute("SELECT version FROM schema_migrations WHERE version=?", (version,)):
+                continue
+            content = migration.read_text(encoding="utf-8")
+            if self.sqlite:
+                content = (
+                    content.replace("JSONB", "TEXT")
+                    .replace("UUID", "TEXT")
+                    .replace("DEFAULT '{}'::TEXT", "DEFAULT '{}'")
+                    .replace("DEFAULT '{}'::jsonb", "DEFAULT '{}'")
+                )
+            with self.transaction() as connection:
                 for statement in content.split(";"):
                     if statement.strip():
                         connection.execute(statement)
-                connection.execute(
-                    "INSERT INTO schema_migrations(version) VALUES(1) ON CONFLICT DO NOTHING"
-                )
+                if self.sqlite:
+                    connection.execute(
+                        "INSERT INTO schema_migrations(version,applied_at) VALUES(?,CURRENT_TIMESTAMP)",
+                        (version,),
+                    )
+                else:
+                    connection.execute(
+                        "INSERT INTO schema_migrations(version) VALUES(?)", (version,)
+                    )
 
     def execute(self, sql: str, params: tuple = ()) -> list[dict[str, Any]]:
         statement = sql if self.sqlite else sql.replace("?", "%s")

@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import csv
-import io
 import json
+import math
 import os
 import secrets
 import sqlite3
@@ -14,6 +13,7 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.error import HTTPError
 
 import jwt
 from fastapi import FastAPI, Header, HTTPException, Request
@@ -24,10 +24,12 @@ from pydantic import BaseModel, EmailStr, Field
 
 from api.database import Database, configured_database_url
 from api.storage import LocalObjectStorage, ObjectStorage, S3ObjectStorage
+from engine.coordinate_csv import export_coordinates, import_coordinates
 from engine.extraction import extract_traverse
 from engine.geodesy import (
     ENGINE_VERSION,
     Leg,
+    check_coordinate_plausibility,
     compute_traverse,
     leg_components,
     parse_bearing,
@@ -72,6 +74,51 @@ def decode_json(value: Any) -> Any:
     return json.loads(value) if isinstance(value, (str, bytes, bytearray)) else value
 
 
+def render_pdf(
+    job_id: str,
+    job: dict[str, Any],
+    payload: dict[str, Any],
+    db: Database,
+    storage: ObjectStorage,
+    *,
+    computation_sheet: bool,
+) -> bytes:
+    if not LIMITS_STATEMENT.strip():
+        raise HTTPException(
+            500, "The required limits statement is missing; PDF generation was refused."
+        )
+    from api.reporting import build_pdf
+
+    fields = db.execute(
+        "SELECT path,consensus_value,bbox,confirmed_by_user FROM fields WHERE job_id=? ORDER BY path",
+        (job_id,),
+    )
+    for field in fields:
+        field["consensus_value"] = (
+            json.loads(field["consensus_value"]) if field["consensus_value"] else None
+        )
+        field["bbox"] = decode_json(field["bbox"]) if field["bbox"] else None
+    findings = db.execute("SELECT kind,severity,message FROM findings WHERE job_id=?", (job_id,))
+    legs = db.execute("SELECT bearing,distance FROM legs WHERE job_id=? ORDER BY seq", (job_id,))
+    docs = db.execute("SELECT storage_key FROM documents WHERE job_id=?", (job_id,))
+    scan = storage.get(docs[0]["storage_key"]) if docs else b""
+    try:
+        return build_pdf(
+            job_id=job_id,
+            mode=job["mode"],
+            payload=payload,
+            tolerance_source=job["tolerance_source"],
+            fields=fields,
+            legs=legs,
+            findings=findings,
+            source_image=scan,
+            limits_statement=LIMITS_STATEMENT,
+            computation_sheet=computation_sheet,
+        )
+    except ValueError as exc:
+        raise HTTPException(500, str(exc)) from exc
+
+
 class Settings(BaseModel):
     database_url: str
     storage_root: Path = Path(".local-objects")
@@ -91,6 +138,10 @@ class CreateJob(BaseModel):
     mode: str = "surveyor"
     tolerance: int = 5000
     tolerance_source: str = "PRD Section 6 configurable default; not a legal-compliance claim"
+    stated_area_m2: float | None = Field(default=None, gt=0)
+    coordinate_system_epsg: int | None = None
+    start_easting_m: float | None = None
+    start_northing_m: float | None = None
 
 
 class FieldUpdate(BaseModel):
@@ -263,6 +314,8 @@ def create_app(
         }
         db.execute("DELETE FROM results WHERE job_id=?", (job_id,))
         db.execute("DELETE FROM findings WHERE job_id=?", (job_id,))
+        job_meta = db.execute("SELECT mode,verification_inputs FROM jobs WHERE id=?", (job_id,))
+        verify_mode = bool(job_meta and job_meta[0]["mode"] == "verify")
         db.execute(
             "INSERT INTO results(id,job_id,misclosure_n,misclosure_e,precision_denominator,area,engine_version,payload,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
             (
@@ -284,7 +337,13 @@ def create_app(
                 job_id,
                 "closure",
                 "pass" if result.passes_tolerance else "fail",
-                "Precision meets the configured tolerance."
+                (
+                    "Could not confirm an inconsistency with the configured tolerance."
+                    if result.passes_tolerance
+                    else "Computed precision is inconsistent with the configured tolerance."
+                )
+                if verify_mode
+                else "Precision meets the configured tolerance."
                 if result.passes_tolerance
                 else "Precision does not meet the configured tolerance.",
                 db.json_value(
@@ -296,6 +355,120 @@ def create_app(
                 ),
             ),
         )
+        if job_meta and job_meta[0]["mode"] == "verify":
+            metadata = decode_json(job_meta[0]["verification_inputs"] or "{}")
+            verified = db.execute(
+                "SELECT path,consensus_value,confirmed_by_user,uncertain FROM fields WHERE job_id=?",
+                (job_id,),
+            )
+            values = {field["path"]: field for field in verified}
+            consistent = True
+            for i, row in enumerate(leg_rows):
+                for name, actual in (
+                    ("bearing_dms", row["bearing"]),
+                    ("distance_m", row["distance"]),
+                ):
+                    field = values.get(f"legs.{i}.{name}")
+                    if not field or not field["confirmed_by_user"] or field["uncertain"]:
+                        consistent = False
+                        continue
+                    given = json.loads(field["consensus_value"])
+                    try:
+                        matches = (
+                            math.isclose(
+                                parse_bearing(str(given)), parse_bearing(actual), abs_tol=1e-9
+                            )
+                            if name == "bearing_dms"
+                            else math.isclose(float(given), float(actual), rel_tol=0, abs_tol=1e-9)
+                        )
+                    except (TypeError, ValueError):
+                        matches = False
+                    consistent = consistent and matches
+            verification_findings = [
+                (
+                    "verify_internal_consistency",
+                    "pass" if consistent else "uncertain",
+                    "Could not confirm an inconsistency between confirmed fields and computed legs."
+                    if consistent
+                    else "Confirmed field values are inconsistent with the computed legs.",
+                    {"confirmed_field_count": len(verified), "computed_leg_count": len(leg_rows)},
+                )
+            ]
+            stated_area = metadata.get("stated_area_m2")
+            area_match = (
+                stated_area is not None and abs(float(stated_area) - result.area_m2) <= 0.005
+            )
+            verification_findings.append(
+                (
+                    "verify_stated_area",
+                    "pass" if area_match else "uncertain" if stated_area is None else "fail",
+                    "Could not confirm an inconsistency between computed area and stated area."
+                    if area_match
+                    else "Computed area could not confirm a comparison because no stated area was supplied."
+                    if stated_area is None
+                    else "Computed area is inconsistent with the stated area.",
+                    {
+                        "computed_area_m2": result.area_m2,
+                        "stated_area_m2": stated_area,
+                        "difference_m2": None
+                        if stated_area is None
+                        else result.area_m2 - float(stated_area),
+                        "comparison_tolerance_m2": 0.005,
+                        "linear_misclosure_m": result.linear_misclosure_m,
+                        "precision_denominator": payload["precision_denominator"],
+                    },
+                )
+            )
+            epsg = metadata.get("coordinate_system_epsg")
+            start_easting, start_northing = (
+                metadata.get("start_easting_m"),
+                metadata.get("start_northing_m"),
+            )
+            coordinate_status = None
+            try:
+                if epsg is None or start_easting is None or start_northing is None:
+                    raise ValueError("missing reference")
+                checks = [
+                    check_coordinate_plausibility(start_eorthing, start_northing, int(epsg))
+                    for start_eorthing, start_northing in [
+                        (float(start_easting) + east, float(start_northing) + north)
+                        for north, east in result.adjusted_points_ne_m
+                    ]
+                ]
+                coordinate_status = all(
+                    x.inside_nigeria and x.within_crs_area_of_use for x in checks
+                )
+                coordinate_message = (
+                    "Could not confirm an inconsistency with Nigeria or the stated EPSG area of use."
+                    if coordinate_status
+                    else "Adjusted coordinates are inconsistent with Nigeria or the stated EPSG area of use."
+                )
+                coordinate_evidence = {
+                    "epsg": epsg,
+                    "checked_points": len(checks),
+                    "all_inside_nigeria": all(x.inside_nigeria for x in checks),
+                    "all_within_crs_area_of_use": all(x.within_crs_area_of_use for x in checks),
+                }
+            except (ValueError, TypeError, KeyError):
+                coordinate_message = "Coordinate-system plausibility could not confirm location because valid EPSG and reference coordinates were not supplied."
+                coordinate_evidence = {"epsg": epsg, "reason": "incomplete_or_invalid_reference"}
+            verification_findings.append(
+                (
+                    "verify_coordinate_system",
+                    "pass"
+                    if coordinate_status
+                    else "uncertain"
+                    if coordinate_status is None
+                    else "fail",
+                    coordinate_message,
+                    coordinate_evidence,
+                )
+            )
+            for kind, severity, message, evidence in verification_findings:
+                db.execute(
+                    "INSERT INTO findings(id,job_id,kind,severity,message,evidence) VALUES(?,?,?,?,?,?)",
+                    (str(uuid.uuid4()), job_id, kind, severity, message, db.json_value(evidence)),
+                )
         for candidate in ranking.candidates[:5]:
             ev = {
                 "leg_index": candidate.leg_index,
@@ -311,7 +484,11 @@ def create_app(
                     job_id,
                     "blunder_candidate",
                     "uncertain",
-                    f"Possible {candidate.correction_type} booking slip on leg {candidate.leg_index + 1}.",
+                    (
+                        f"Leg {candidate.leg_index + 1} is inconsistent with the assumed single-error closure model for a {candidate.correction_type} adjustment."
+                        if verify_mode
+                        else f"Possible {candidate.correction_type} booking slip on leg {candidate.leg_index + 1}."
+                    ),
                     db.json_value(ev),
                 ),
             )
@@ -386,8 +563,22 @@ def create_app(
             raise HTTPException(422, "Mode or tolerance is invalid.")
         job_id, document_id = str(uuid.uuid4()), str(uuid.uuid4())
         storage_key = f"{user['id']}/{job_id}/original"
+        if (body.start_easting_m is None) != (body.start_northing_m is None):
+            raise HTTPException(422, "Start easting and northing must be supplied together.")
+        if body.coordinate_system_epsg is not None and (
+            body.start_easting_m is None or body.start_northing_m is None
+        ):
+            raise HTTPException(
+                422, "Coordinate-system plausibility needs EPSG and start coordinates."
+            )
+        verification_inputs = {
+            "stated_area_m2": body.stated_area_m2,
+            "coordinate_system_epsg": body.coordinate_system_epsg,
+            "start_easting_m": body.start_easting_m,
+            "start_northing_m": body.start_northing_m,
+        }
         db.execute(
-            "INSERT INTO jobs(id,user_id,mode,status,tolerance,tolerance_source,created_at) VALUES(?,?,?,?,?,?,?)",
+            "INSERT INTO jobs(id,user_id,mode,status,tolerance,tolerance_source,created_at,verification_inputs) VALUES(?,?,?,?,?,?,?,?)",
             (
                 job_id,
                 user["id"],
@@ -396,6 +587,7 @@ def create_app(
                 body.tolerance,
                 body.tolerance_source,
                 now(),
+                db.json_value(verification_inputs),
             ),
         )
         db.execute(
@@ -491,30 +683,26 @@ def create_app(
             yield 'event: stage\ndata: {"stage":"reading","label":"Reading values in parallel"}\n\n'
 
             class Recorder:
-                calls = 0
-                successes = 0
+                def __init__(self):
+                    self.calls = 0
+                    self.successes = 0
+                    self.failures: list[Exception] = []
 
-                def vision_read(self, image: bytes, *, prompt: str, schema: dict) -> str:
-                    self.calls += 1
-                    started = time.perf_counter()
-                    name = getattr(client, "model", None) or type(client).__name__
-                    try:
-                        raw = client.vision_read(image, prompt=prompt, schema=schema)
-                    except Exception as exc:
-                        db.execute(
-                            "INSERT INTO extraction_passes(id,job_id,model,params,raw_json,latency_ms) VALUES(?,?,?,?,?,?)",
-                            (
-                                str(uuid.uuid4()),
-                                job_id,
-                                name,
-                                db.json_value(
-                                    {"prompt": "extraction", "error": type(exc).__name__}
-                                ),
-                                None,
-                                (time.perf_counter() - started) * 1000,
-                            ),
-                        )
-                        raise
+                def log_failure(self, name: str, started: float, exc: Exception) -> None:
+                    self.failures.append(exc)
+                    db.execute(
+                        "INSERT INTO extraction_passes(id,job_id,model,params,raw_json,latency_ms) VALUES(?,?,?,?,?,?)",
+                        (
+                            str(uuid.uuid4()),
+                            job_id,
+                            name,
+                            db.json_value({"prompt": "extraction", "error": type(exc).__name__}),
+                            None,
+                            (time.perf_counter() - started) * 1000,
+                        ),
+                    )
+
+                def log_success(self, name: str, started: float, raw: str) -> None:
                     self.successes += 1
                     db.execute(
                         "INSERT INTO extraction_passes(id,job_id,model,params,raw_json,latency_ms) VALUES(?,?,?,?,?,?)",
@@ -527,6 +715,28 @@ def create_app(
                             (time.perf_counter() - started) * 1000,
                         ),
                     )
+
+                def vision_read(self, image: bytes, *, prompt: str, schema: dict) -> str:
+                    self.calls += 1
+                    started = time.perf_counter()
+                    name = getattr(client, "model", None) or type(client).__name__
+                    try:
+                        raw = client.vision_read(image, prompt=prompt, schema=schema)
+                    except Exception as exc:
+                        self.log_failure(name, started, exc)
+                        if not isinstance(exc, HTTPError) or exc.code != 429:
+                            raise
+                        time.sleep(0.25)
+                        self.calls += 1
+                        retry_started = time.perf_counter()
+                        try:
+                            raw = client.vision_read(image, prompt=prompt, schema=schema)
+                        except Exception as retry_exc:
+                            self.log_failure(name, retry_started, retry_exc)
+                            raise retry_exc from None
+                        self.log_success(name, retry_started, raw)
+                        return raw
+                    self.log_success(name, started, raw)
                     return raw
 
             try:
@@ -544,6 +754,16 @@ def create_app(
                 recorder = Recorder()
                 result = extract_traverse(content, filename, recorder)
                 if recorder.calls and not recorder.successes:
+                    if any(isinstance(exc, TimeoutError) for exc in recorder.failures):
+                        raise TimeoutError("All model calls timed out.")
+                    if any(
+                        isinstance(exc, HTTPError) and exc.code == 429 for exc in recorder.failures
+                    ):
+                        from engine.extraction import ProviderRateLimitError
+
+                        raise ProviderRateLimitError(
+                            "Provider rate limit persisted after one retry."
+                        )
                     raise RuntimeError("All model passes failed.")
                 yield 'event: stage\ndata: {"stage":"consensus","label":"Checking agreement and constraints"}\n\n'
                 for i, leg in enumerate(result["legs"]):
@@ -568,7 +788,16 @@ def create_app(
                 db.execute("UPDATE jobs SET status='review' WHERE id=?", (job_id,))
                 yield 'event: complete\ndata: {"status":"review"}\n\n'
             except Exception as exc:  # noqa: BLE001 - return provider failures as explicit job errors
-                safe = "Model provider failed while extracting. No values were accepted."
+                if isinstance(exc, TimeoutError):
+                    safe = "Model call timed out. No values were accepted; retry the extraction."
+                elif (
+                    isinstance(exc, HTTPError)
+                    and exc.code == 429
+                    or type(exc).__name__ == "ProviderRateLimitError"
+                ):
+                    safe = "Provider rate limit persisted after a retry. No values were accepted; retry shortly."
+                else:
+                    safe = "Model provider failed while extracting. No values were accepted; retry the extraction."
                 db.execute("UPDATE jobs SET status='failed',error=? WHERE id=?", (safe, job_id))
                 yield (
                     "event: error\ndata: "
@@ -586,6 +815,7 @@ def create_app(
     def get_job(job_id: str, authorization: str | None = Header(default=None)):
         user = current_user(authorization)
         job = owned_job(job_id, user)
+        job["verification_inputs"] = decode_json(job.get("verification_inputs") or "{}")
         fields = db.execute("SELECT * FROM fields WHERE job_id=? ORDER BY path", (job_id,))
         for field in fields:
             field["consensus_value"] = (
@@ -742,87 +972,45 @@ def create_app(
         if not rows:
             raise HTTPException(409, "Compute the traverse before exporting coordinates.")
         payload = decode_json(rows[0]["payload"])
-        output = io.StringIO()
-        writer = csv.writer(output)
-        writer.writerow(["station", "northing_m", "easting_m"])
-        for i, (north, east) in enumerate(payload["adjusted_points_ne_m"]):
-            writer.writerow([f"P{i + 1}", north, east])
         return Response(
-            output.getvalue(),
+            export_coordinates(payload["adjusted_points_ne_m"]),
             media_type="text/csv",
             headers={"Content-Disposition": f'attachment; filename="traverse-{job_id}.csv"'},
         )
 
-    @app.post("/jobs/{job_id}/report")
-    def report(job_id: str, authorization: str | None = Header(default=None)):
+    @app.post("/jobs/{job_id}/import.csv")
+    async def import_csv(
+        job_id: str, request: Request, authorization: str | None = Header(default=None)
+    ):
         user = current_user(authorization)
         owned_job(job_id, user)
         rows = db.execute(
             "SELECT payload FROM results WHERE job_id=? ORDER BY created_at DESC LIMIT 1", (job_id,)
         )
         if not rows:
-            raise HTTPException(409, "Compute the traverse before generating a report.")
-        from textwrap import wrap
-
-        from reportlab.lib.pagesizes import A4
-        from reportlab.lib.utils import ImageReader
-        from reportlab.pdfgen import canvas
-
-        payload = decode_json(rows[0]["payload"])
-        job = owned_job(job_id, user)
-        buffer = io.BytesIO()
-        pdf = canvas.Canvas(buffer, pagesize=A4)
-        pdf.drawString(48, 790, "Traverse computation report")
-        y = 766
-        for line in (
-            f"Job: {job_id} · Mode: {job['mode']}",
-            f"Configured tolerance: 1:{payload['tolerance_denominator']} · Source: {job['tolerance_source']}",
-            f"Linear misclosure: {payload['linear_misclosure_m']:.4f} m",
-            f"Northing misclosure: {payload['misclosure_n_m']:.4f} m",
-            f"Easting misclosure: {payload['misclosure_e_m']:.4f} m",
-            f"Precision: 1:{payload['precision_denominator']}",
-            f"Total length: {payload['total_length_m']:.3f} m",
-            f"Area: {payload['area_m2']:.3f} m2",
-            f"Engine version: {payload['engine_version']}",
-            "Method: Bowditch corrections distributed by leg length; area by shoelace formula.",
-            "Adjusted coordinates (m):",
-        ):
-            pdf.drawString(48, y, line[:110])
-            y -= 18
-        for i, (north, east) in enumerate(payload["adjusted_points_ne_m"]):
-            pdf.drawString(62, y, f"P{i + 1}: N {north:.4f} m · E {east:.4f} m")
-            y -= 16
-        y -= 8
-        pdf.drawString(48, y, "Confirmed extracted fields:")
-        y -= 18
-        fields = db.execute(
-            "SELECT path,consensus_value FROM fields WHERE job_id=? ORDER BY path", (job_id,)
+            raise HTTPException(409, "Compute the traverse before checking coordinate CSV.")
+        try:
+            imported = import_coordinates((await request.body()).decode("utf-8-sig"))
+        except (UnicodeDecodeError, ValueError) as exc:
+            raise HTTPException(422, str(exc)) from exc
+        expected = decode_json(rows[0]["payload"])["adjusted_points_ne_m"]
+        exact = len(imported) == len(expected) and all(
+            north == expected_north and east == expected_east
+            for (_, north, east), (expected_north, expected_east) in zip(imported, expected)
         )
-        for field in fields:
-            pdf.drawString(62, y, f"{field['path']}: {json.loads(field['consensus_value'])}")
-            y -= 15
-            if y < 80:
-                pdf.showPage()
-                y = 790
-        y -= 12
-        pdf.drawString(48, y, "Limits")
-        y -= 18
-        for line in wrap(LIMITS_STATEMENT, 95):
-            pdf.drawString(48, y, line)
-            y -= 16
-        document = db.execute("SELECT storage_key FROM documents WHERE job_id=?", (job_id,))
-        if document:
-            pdf.showPage()
-            pdf.drawString(48, 790, "Source scan")
-            try:
-                reader = ImageReader(io.BytesIO(objects.get(document[0]["storage_key"])))
-                pdf.drawImage(
-                    reader, 48, 360, width=500, height=360, preserveAspectRatio=True, anchor="c"
-                )
-            except (OSError, ValueError):
-                pdf.drawString(48, 750, "The stored source scan could not be rendered in the PDF.")
-        pdf.save()
-        content = buffer.getvalue()
+        return {"coordinates": imported, "exact_match": exact}
+
+    @app.post("/jobs/{job_id}/report")
+    def report(job_id: str, authorization: str | None = Header(default=None)):
+        user = current_user(authorization)
+        job = owned_job(job_id, user)
+        rows = db.execute(
+            "SELECT payload FROM results WHERE job_id=? ORDER BY created_at DESC LIMIT 1", (job_id,)
+        )
+        if not rows:
+            raise HTTPException(409, "Compute the traverse before generating a report.")
+        payload = decode_json(rows[0]["payload"])
+        content = render_pdf(job_id, job, payload, db, objects, computation_sheet=False)
         key = f"{user['id']}/{job_id}/report.pdf"
         objects.put(key, content)
         db.execute(
@@ -833,6 +1021,26 @@ def create_app(
             content,
             media_type="application/pdf",
             headers={"Content-Disposition": f'attachment; filename="traverse-{job_id}.pdf"'},
+        )
+
+    @app.get("/jobs/{job_id}/computation.pdf")
+    def computation_sheet(job_id: str, authorization: str | None = Header(default=None)):
+        user = current_user(authorization)
+        job = owned_job(job_id, user)
+        rows = db.execute(
+            "SELECT payload FROM results WHERE job_id=? ORDER BY created_at DESC LIMIT 1", (job_id,)
+        )
+        if not rows:
+            raise HTTPException(409, "Compute the traverse before generating a computation sheet.")
+        content = render_pdf(
+            job_id, job, decode_json(rows[0]["payload"]), db, objects, computation_sheet=True
+        )
+        return Response(
+            content,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'attachment; filename="traverse-{job_id}-computation.pdf"'
+            },
         )
 
     @app.delete("/jobs/{job_id}", status_code=204)

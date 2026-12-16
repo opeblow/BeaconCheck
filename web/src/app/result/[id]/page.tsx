@@ -98,7 +98,7 @@ export default function ResultPage() {
         <tr><th>Configured tolerance</th><td className="numeric">1:{result.tolerance_denominator} · {data?.job.tolerance_source}</td></tr>
         <tr><th>Computation method</th><td>Bowditch adjustment · Engine {result.engine_version}</td></tr>
       </tbody></table></div></section>
-      <section className="panel"><div className="eyebrow">Findings</div><div className="findings">{data?.findings.map((item) => <FindingCard key={item.id} title={item.kind === "closure" ? "Closure check" : "Possible booking slip"} kind={item.severity === "fail" ? "fail" : item.severity === "uncertain" ? "uncertain" : ""}>{item.message}{item.kind === "blunder_candidate" && <span> <button disabled={busy} onClick={() => void apply(item)}>Apply correction and recompute</button></span>}</FindingCard>)}</div></section>
+      <section className="panel"><div className="eyebrow">Findings</div><div className="findings">{data?.findings.map((item) => <FindingCard key={item.id} title={item.kind === "closure" ? "Closure check" : item.kind === "blunder_candidate" ? "Possible booking slip" : item.kind === "verify_stated_area" ? "Stated area comparison" : item.kind === "verify_coordinate_system" ? "Coordinate-system plausibility" : "Internal consistency"} kind={item.severity === "fail" ? "fail" : item.severity === "uncertain" ? "uncertain" : ""}>{item.message}{item.kind === "blunder_candidate" && <span> <button disabled={busy} onClick={() => void apply(item)}>Apply correction and recompute</button></span>}</FindingCard>)}</div></section>
       <ExportBar jobId={jobId} onReport={() => void report()} />
     </div>}
   </>;

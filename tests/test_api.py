@@ -1,7 +1,12 @@
+import io
 import json
+import time
+from urllib.error import HTTPError
 
 import cv2
+import jwt
 import numpy as np
+import pymupdf
 import pytest
 from fastapi.testclient import TestClient
 
@@ -45,6 +50,27 @@ class FailingModelClient:
         raise RuntimeError("secret-token-must-not-be-logged")
 
 
+class InvalidJsonModelClient:
+    model = "invalid-json-test-client"
+
+    def vision_read(self, image, *, prompt, schema):
+        return "{unclosed"
+
+
+class KilledModelClient:
+    model = "killed-call-test-client"
+
+    def vision_read(self, image, *, prompt, schema):
+        raise TimeoutError("simulated provider request killed mid-job")
+
+
+class RateLimitedModelClient:
+    model = "rate-limit-test-client"
+
+    def vision_read(self, image, *, prompt, schema):
+        raise HTTPError("https://provider.invalid", 429, "rate limited", {}, io.BytesIO())
+
+
 def new_client(tmp_path, model_client=None, *, app_env="test", traverse_env="test"):
     settings = Settings(
         database_url=f"sqlite:///{tmp_path / 'api.sqlite'}",
@@ -69,8 +95,8 @@ def auth(token):
     return {"Authorization": f"Bearer {token}"}
 
 
-def create_uploaded_job(client, token):
-    created = client.post("/jobs", headers=auth(token), json={"mode": "surveyor"})
+def create_uploaded_job(client, token, *, mode="surveyor", job_inputs=None):
+    created = client.post("/jobs", headers=auth(token), json={"mode": mode, **(job_inputs or {})})
     assert created.status_code == 201, created.text
     job = created.json()
     uploaded = client.put(
@@ -163,8 +189,45 @@ def test_full_job_lifecycle_mock_extract_review_compute_report_export_and_delete
         .headers["content-type"]
         .startswith("text/csv")
     )
+    csv_export = client.get(f"/jobs/{job_id}/export.csv", headers=auth(token))
+    csv_import = client.post(
+        f"/jobs/{job_id}/import.csv",
+        headers={**auth(token), "content-type": "text/csv"},
+        content=csv_export.content,
+    )
+    assert csv_import.status_code == 200 and csv_import.json()["exact_match"] is True
+    current_points = client.get(f"/jobs/{job_id}", headers=auth(token)).json()["result"]["payload"][
+        "adjusted_points_ne_m"
+    ]
+    expected_points = current_points
+    assert [[row[1], row[2]] for row in csv_import.json()["coordinates"]] == expected_points
     report = client.post(f"/jobs/{job_id}/report", headers=auth(token))
     assert report.status_code == 200 and report.content.startswith(b"%PDF")
+    pdf = pymupdf.open(stream=report.content, filetype="pdf")
+    pages_text = [page.get_text() for page in pdf]
+    assert pages_text[0].startswith("Limits and intended use")
+    assert "registration, ownership, overlaps, or authenticity" in pages_text[0]
+    assert "1:5000" in "\n".join(pages_text)
+    assert "PRD Section 6 configurable default" in "\n".join(pages_text)
+    assert "Northing misclosure" in "\n".join(pages_text)
+    assert "Bowditch correction" in "\n".join(pages_text)
+    assert "Confirmed survey inputs" in "\n".join(pages_text)
+    assert any("Source image" in text for text in pages_text)
+    assert any(page.get_images() for page in pdf)
+    for page_index, page in enumerate(pdf, 1):
+        image_path = tmp_path / f"report-page-{page_index}.png"
+        page.get_pixmap(matrix=pymupdf.Matrix(1.25, 1.25), alpha=False).save(image_path)
+        assert image_path.stat().st_size > 10_000
+    computation = client.get(f"/jobs/{job_id}/computation.pdf", headers=auth(token))
+    assert computation.status_code == 200 and computation.content.startswith(b"%PDF")
+    computation_pages = pymupdf.open(stream=computation.content, filetype="pdf")
+    assert "Computed values, formulas, and inputs" in "\n".join(
+        p.get_text() for p in computation_pages
+    )
+    for page_index, page in enumerate(computation_pages, 1):
+        image_path = tmp_path / f"computation-page-{page_index}.png"
+        page.get_pixmap(matrix=pymupdf.Matrix(1.25, 1.25), alpha=False).save(image_path)
+        assert image_path.stat().st_size > 10_000
     assert (
         app.state.db.execute("SELECT COUNT(*) AS n FROM reports WHERE job_id=?", (job_id,))[0]["n"]
         == 1
@@ -274,3 +337,127 @@ def test_account_deletion_removes_user_jobs_and_private_images(tmp_path):
     assert app.state.db.execute("SELECT COUNT(*) AS n FROM users")[0]["n"] == 0
     assert app.state.db.execute("SELECT COUNT(*) AS n FROM jobs")[0]["n"] == 0
     assert not (tmp_path / "objects" / key).exists()
+
+
+def test_verify_mode_records_area_internal_and_coordinate_findings(tmp_path):
+    from pyproj import Transformer
+
+    forward = Transformer.from_crs(4326, 26392, always_xy=True)
+    easting, northing = forward.transform(7.5, 9.0)
+    client, _ = new_client(tmp_path, MockModelClient())
+    token = register(client)
+    job_id = create_uploaded_job(
+        client,
+        token,
+        mode="verify",
+        job_inputs={
+            "stated_area_m2": 9_000,
+            "coordinate_system_epsg": 26392,
+            "start_easting_m": easting,
+            "start_northing_m": northing,
+        },
+    )
+    stream = client.post(f"/jobs/{job_id}/extract", headers=auth(token))
+    assert "event: complete" in stream.text
+    job = client.get(f"/jobs/{job_id}", headers=auth(token)).json()
+    for field in job["fields"]:
+        result = client.patch(
+            f"/jobs/{job_id}/fields/{field['id']}",
+            headers=auth(token),
+            json={"value": field["consensus_value"], "confirm": True},
+        )
+        assert result.status_code == 200
+    findings = {
+        item["kind"]: item
+        for item in client.get(f"/jobs/{job_id}", headers=auth(token)).json()["findings"]
+    }
+    assert {
+        "verify_internal_consistency",
+        "verify_stated_area",
+        "verify_coordinate_system",
+    } <= findings.keys()
+    assert "inconsistent with" in findings["verify_stated_area"]["message"]
+    assert "could not confirm" not in findings["verify_coordinate_system"]["message"]
+    assert "inconsistent with" in findings["verify_coordinate_system"]["message"]
+    assert findings["verify_coordinate_system"]["severity"] == "pass"
+    assert all(
+        "inconsistent with" in item["message"].lower()
+        or "could not confirm" in item["message"].lower()
+        for item in findings.values()
+        if item["kind"].startswith("verify_") or item["kind"] == "closure"
+    )
+
+
+def test_pdf_generation_refuses_missing_limits_statement(tmp_path, monkeypatch):
+    import api.main as api_main
+
+    client, _ = new_client(tmp_path, MockModelClient())
+    token = register(client)
+    job_id = create_uploaded_job(client, token)
+    client.post(f"/jobs/{job_id}/extract", headers=auth(token))
+    for field in client.get(f"/jobs/{job_id}", headers=auth(token)).json()["fields"]:
+        client.patch(
+            f"/jobs/{job_id}/fields/{field['id']}",
+            headers=auth(token),
+            json={"value": field["consensus_value"], "confirm": True},
+        )
+    monkeypatch.setattr(api_main, "LIMITS_STATEMENT", " ")
+    report = client.post(f"/jobs/{job_id}/report", headers=auth(token))
+    assert report.status_code == 500
+    assert "required limits statement is missing" in report.json()["detail"]
+
+
+@pytest.mark.parametrize(
+    ("model", "expected_status", "expected_phrase"),
+    [
+        (KilledModelClient(), "failed", "Model call timed out"),
+        (RateLimitedModelClient(), "failed", "rate limit persisted"),
+        (InvalidJsonModelClient(), "review", "event: complete"),
+    ],
+    ids=["model-call-killed", "provider-rate-limit", "invalid-json"],
+)
+def test_extraction_provider_failures_are_explicit_and_never_accepted(
+    tmp_path, model, expected_status, expected_phrase
+):
+    client, _ = new_client(tmp_path, model)
+    token = register(client)
+    job_id = create_uploaded_job(client, token)
+    response = client.post(f"/jobs/{job_id}/extract", headers=auth(token))
+    assert expected_phrase in response.text
+    result = client.get(f"/jobs/{job_id}", headers=auth(token)).json()
+    assert result["job"]["status"] == expected_status
+    if expected_status == "review":
+        assert result["result"] is None
+        assert all(
+            field["uncertain"] and field["consensus_value"] is None for field in result["fields"]
+        )
+
+
+def test_corrupt_and_oversized_uploads_are_rejected(tmp_path):
+    client, _ = new_client(tmp_path)
+    token = register(client)
+    created = client.post("/jobs", headers=auth(token), json={}).json()
+    headers = {
+        "content-type": "image/png",
+        "x-filename": "scan.png",
+        "x-upload-token": created["upload_token"],
+    }
+    corrupt = client.put(created["upload_url"], content=b"not a png", headers=headers)
+    assert corrupt.status_code == 422 and "readable image" in corrupt.json()["detail"]
+    oversized = client.put(
+        created["upload_url"], content=bytes(20 * 1024 * 1024 + 1), headers=headers
+    )
+    assert oversized.status_code == 422 and "20 MiB" in oversized.json()["detail"]
+
+
+def test_expired_session_is_rejected(tmp_path):
+    client, app = new_client(tmp_path)
+    register(client)
+    user_id = app.state.db.execute("SELECT id FROM users")[0]["id"]
+    expired = jwt.encode(
+        {"sub": user_id, "iat": int(time.time()) - 120, "exp": int(time.time()) - 60},
+        app.state.settings.session_secret,
+        algorithm="HS256",
+    )
+    assert client.get("/auth/me", headers=auth(expired)).status_code == 401
+    assert client.get("/jobs", headers=auth(expired)).status_code == 401

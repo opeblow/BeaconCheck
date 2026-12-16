@@ -10,14 +10,14 @@ export function FindingCard({ title, children, kind = "" }: { title: string; chi
 }
 
 export function ExportBar({ jobId, onReport }: { jobId: string; onReport: () => void }) {
-  async function csv() {
-    const response = await fetch(`${API}/jobs/${jobId}/export.csv`, { headers: authHeaders() });
-    if (!response.ok) { window.alert("CSV export failed. Please retry."); return; }
+  async function download(path: string, filename: string, label: string) {
+    const response = await fetch(`${API}${path}`, { headers: authHeaders() });
+    if (!response.ok) { window.alert(`${label} failed. Please retry.`); return; }
     const blob = await response.blob();
     const href = URL.createObjectURL(blob);
-    const anchor = document.createElement("a"); anchor.href = href; anchor.download = `traverse-${jobId}.csv`; anchor.click(); URL.revokeObjectURL(href);
+    const anchor = document.createElement("a"); anchor.href = href; anchor.download = filename; anchor.click(); URL.revokeObjectURL(href);
   }
-  return <div className="export-bar" aria-label="Export options"><button onClick={() => void csv()}>Download coordinates CSV</button><button onClick={onReport}>Download PDF report</button><Link href={`/review/${jobId}`}>Back to review</Link></div>;
+  return <div className="export-bar" aria-label="Export options"><button onClick={() => void download(`/jobs/${jobId}/export.csv`, `traverse-${jobId}.csv`, "CSV export")}>Download coordinates CSV</button><button onClick={onReport}>Download PDF report</button><button onClick={() => void download(`/jobs/${jobId}/computation.pdf`, `traverse-${jobId}-computation.pdf`, "Computation sheet")}>Download computation sheet</button><Link href={`/review/${jobId}`}>Back to review</Link></div>;
 }
 
 export function StatePanel({ state, error, retry, children }: { state: string; error?: string; retry?: () => void; children?: React.ReactNode }) {

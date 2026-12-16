@@ -17,6 +17,10 @@ export default function HomePage() {
   const [signedIn, setSignedIn] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [mode, setMode] = useState("surveyor");
+  const [statedArea, setStatedArea] = useState("");
+  const [epsg, setEpsg] = useState("");
+  const [startEasting, setStartEasting] = useState("");
+  const [startNorthing, setStartNorthing] = useState("");
   const [jobs, setJobs] = useState<Job[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -57,7 +61,13 @@ export default function HomePage() {
     if (!signedIn) { setError("Sign in or create an account before uploading a private job."); return; }
     setBusy(true); setMessage("Creating a private job…");
     try {
-      const job = await api<{ id: string; upload_url: string; upload_token: string }>("/jobs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode }) });
+      const verification = mode === "verify" ? {
+        stated_area_m2: statedArea ? Number(statedArea) : null,
+        coordinate_system_epsg: epsg ? Number(epsg) : null,
+        start_easting_m: startEasting ? Number(startEasting) : null,
+        start_northing_m: startNorthing ? Number(startNorthing) : null,
+      } : {};
+      const job = await api<{ id: string; upload_url: string; upload_token: string }>("/jobs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode, ...verification }) });
       const upload = await fetch(`${API}${job.upload_url}`, { method: "PUT", body: file, headers: { ...authHeaders(), "X-Upload-Token": job.upload_token, "Content-Type": file.type || "image/png", "X-Filename": file.name } });
       if (!upload.ok) { const body = await upload.json().catch(() => ({})); throw new Error(body.detail ?? `Upload failed (${upload.status}).`); }
       setMessage("Reading the page and checking agreement…");
@@ -90,6 +100,13 @@ export default function HomePage() {
               <button type="button" aria-pressed={mode === "verify"} onClick={() => setMode("verify")}>Verify</button>
             </div>
             <p className="small muted" style={{ marginTop: ".75rem", marginBottom: 0 }}>{mode === "surveyor" ? "Closure, adjusted coordinates and possible booking slips." : "Independent checks and a report checklist for charting."}</p>
+            {mode === "verify" && <div className="stack" style={{ marginTop: ".8rem"}}>
+              <label className="field-label">Stated parcel area (m²)<input inputMode="decimal" type="number" min="0" step="any" value={statedArea} onChange={(event) => setStatedArea(event.target.value)} /></label>
+              <label className="field-label">Coordinate system EPSG code<input inputMode="numeric" type="number" min="1" step="1" placeholder="Optional" value={epsg} onChange={(event) => setEpsg(event.target.value)} /></label>
+              <label className="field-label">Start easting (m)<input inputMode="decimal" type="number" step="any" placeholder="Optional" value={startEasting} onChange={(event) => setStartEasting(event.target.value)} /></label>
+              <label className="field-label">Start northing (m)<input inputMode="decimal" type="number" step="any" placeholder="Optional" value={startNorthing} onChange={(event) => setStartNorthing(event.target.value)} /></label>
+              <p className="small muted">Coordinate plausibility can only be checked when EPSG and both start coordinates are supplied.</p>
+            </div>}
           </section>
           <section className="panel">
             <div className="eyebrow">02 · Add a page</div><h2>Photograph or choose a scan</h2>

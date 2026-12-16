@@ -15,14 +15,15 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8,<10", "ruff>=0.6,<1", "httpx>=0.27,<1"]
+dev = ["pytest>=8,<10", "ruff>=0.6,<1", "httpx>=0.27,<1", "pymupdf>=1.24,<3"]
 
 [tool.setuptools.packages.find]
-include = ["engine*", "eval*"]
+include = ["api*", "engine*", "eval*"]
 
 [tool.setuptools.package-data]
 engine = ["data/*.geojson", "data/README.md"]
 eval = ["samples/*.png", "truth/*.json"]
+api = ["migrations/*.sql"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

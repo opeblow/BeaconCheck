@@ -56,3 +56,13 @@ Built the Next.js and TypeScript web app with paper/ink design tokens, one surve
 Verification: `npm test` passed all 5 Playwright tests, including the mock-fixture upload/review/compute/report lifecycle, uncertain-cell confirmation guard, production fixture-flag build rejection, 4.5:1 contrast check, and 40 screen/state captures at 390px and 1440px plus the phone scan-view capture. `npm run build` passed (Next.js production build and TypeScript). Reviewed full screen captures and contact sheets for Home, Review, Result, Jobs and Settings at both viewport sizes. Simplified empty-state copy where it repeated the surrounding panel; no remaining screen appeared templated or cramped in the reviewed captures.
 
 Phase 5 gate: **passed**. Screenshots are in `web/screenshots/phone/` and `web/screenshots/laptop/`; visual review sheets are in `web/screenshots/review/`. No live model calls or real-model accuracy/latency measurements have been made. Phase 2 remains **live evaluation pending: no API key**; hand-solved fixtures and real sample pages remain pending user-provided inputs.
+
+## 2026-12-16 - Phase 6: Reports and export
+
+Session agent: Codex (GPT-6). Launcher: API-hosted Codex workspace; Nexus launcher identity and dashboard usage were not exposed, so no Nexus usage is claimed. Earlier phases may have been built outside Nexus.
+
+Added Verify-mode closure/tolerance, confirmed-field internal consistency, computed-area versus stated-area, and coordinate-system plausibility findings. Verify wording uses only “inconsistent with” and “could not confirm” language. PDF report generation now requires a non-empty limits statement and includes it first, the source scan, extracted value/source boxes, configured tolerance and its source, computation formulas/inputs, Bowditch corrections, adjusted coordinates and findings. Added a computation sheet and decimal round-trip coordinate CSV with a matching re-import endpoint.
+
+Verification: Python suite passed (65 passed, 2 skipped; no hand-solved fixtures supplied and no Postgres URL supplied). PDF report and computation-sheet pages were rendered from the mock lifecycle and visually inspected; report is two pages and the computation sheet one page. Preview images: `docs/phase6-report-preview/`. No Phase 6 live model calls.
+
+Phase 6 gate: **passed for the local mock/SQLite path**. Postgres runtime, real model results, real sample pages and fixture results remain unverified or pending owner input.
