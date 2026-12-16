@@ -66,3 +66,5 @@ Added Verify-mode closure/tolerance, confirmed-field internal consistency, compu
 Verification: Python suite passed (65 passed, 2 skipped; no hand-solved fixtures supplied and no Postgres URL supplied). PDF report and computation-sheet pages were rendered from the mock lifecycle and visually inspected; report is two pages and the computation sheet one page. Preview images: `docs/phase6-report-preview/`. No Phase 6 live model calls.
 
 Phase 6 gate: **passed for the local mock/SQLite path**. Postgres runtime, real model results, real sample pages and fixture results remain unverified or pending owner input.
+
+Phase 6 follow-up review: preserved the uploaded source image's aspect ratio in PDF reports and made successful Verify findings use the approved “could not confirm” wording. Re-ran the Python suite: 65 passed, 2 skipped. Visual PDF previews were re-rendered and inspected.

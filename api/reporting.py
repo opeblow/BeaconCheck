@@ -11,6 +11,7 @@ from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
+from reportlab.lib.utils import ImageReader
 from reportlab.platypus import (
     Image,
     Paragraph,
@@ -123,7 +124,14 @@ def build_pdf(
 
     if not computation_sheet:
         story += [Paragraph("Source image", styles["SectionHead"])]
-        source = Image(io.BytesIO(source_image), width=140 * mm, height=70 * mm)
+        reader = ImageReader(io.BytesIO(source_image))
+        image_width_px, image_height_px = reader.getSize()
+        image_scale = min((150 * mm) / image_width_px, (72 * mm) / image_height_px)
+        source = Image(
+            io.BytesIO(source_image),
+            width=image_width_px * image_scale,
+            height=image_height_px * image_scale,
+        )
         story.append(source)
         story += [Paragraph("Extracted values", styles["SectionHead"])]
         extracted_rows: list[list[Any]] = [

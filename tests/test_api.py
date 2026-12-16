@@ -378,7 +378,7 @@ def test_verify_mode_records_area_internal_and_coordinate_findings(tmp_path):
     } <= findings.keys()
     assert "inconsistent with" in findings["verify_stated_area"]["message"]
     assert "could not confirm" not in findings["verify_coordinate_system"]["message"]
-    assert "inconsistent with" in findings["verify_coordinate_system"]["message"]
+    assert "could not confirm" in findings["verify_coordinate_system"]["message"].lower()
     assert findings["verify_coordinate_system"]["severity"] == "pass"
     assert all(
         "inconsistent with" in item["message"].lower()
