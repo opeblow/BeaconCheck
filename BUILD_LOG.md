@@ -78,3 +78,11 @@ Added API end-to-end cases for a timed-out/killed mock call, malformed JSON, pro
 Verification: Python suite **65 passed, 2 skipped** (hand-solved fixture test and Postgres integration test; both require owner inputs). Playwright **5 passed**, including production-build refusal and all 40 phone/laptop screen-state captures. Next.js production build passed. Ruff lint and format checks passed. `python scripts/live_eval.py` refused with a plain missing-key message and made no provider request; `--dry-run` showed nine planned requests, hard cap 100, and zero provider requests. `scripts/preflight.py` ran its Python and Playwright suites successfully and correctly marked the absent model key, model selection, database and cloud storage as failures; the hand-solved fixtures were blocked. PostgreSQL was not run.
 
 Phase 7 local gate: **passed** for mock/SQLite/API and Playwright paths. Fireworks, actual Postgres, S3-compatible provider, Vercel/Railway deployment, real sample pages, hand-solved fixtures, and the post-deploy smoke test remain unverified or blocked on owner inputs/accounts.
+
+## 2026-12-16 - Phase 8: Submission readiness
+
+Session agent: Codex (GPT-6). Launcher: API-hosted Codex workspace; Nexus launcher identity and dashboard usage were not exposed, so no Nexus usage is claimed. Earlier phases may have been built outside Nexus.
+
+Walked each PRD Section 15 checklist item and wrote `docs/READY.md` with repo-verified items, the one next action for each external blocker, and the actions only the owner can take. It distinguishes the repo's local verification from unverified public deployment, Nexus usage, real-model/real-page evaluation, Postgres execution, and user-submitted demo evidence. File-format locations for real evaluation pages and hand-solved fixtures are linked to their schema notes.
+
+Phase 8 preparation gate: **documented**. Submission itself remains blocked on the owner actions in `docs/READY.md`.
