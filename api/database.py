@@ -108,7 +108,9 @@ class Database:
 
 def configured_database_url() -> str:
     url = os.getenv("DATABASE_URL")
-    env = os.getenv("TRAVERSE_ENV", os.getenv("APP_ENV", "production"))
+    env = os.getenv(
+        "BEACONCHECK_ENV", os.getenv("TRAVERSE_ENV", os.getenv("APP_ENV", "production"))
+    )
     if url:
         return url
     if env in {"development", "test"}:
