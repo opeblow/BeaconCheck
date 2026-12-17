@@ -2,8 +2,11 @@ import type { NextConfig } from "next";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-if (process.env.NODE_ENV === "production" && process.env.TRAVERSE_ENV === "development") {
-  throw new Error("Production builds refuse TRAVERSE_ENV=development.");
+if (
+  process.env.NODE_ENV === "production" &&
+  (process.env.BEACONCHECK_ENV === "development" || process.env.TRAVERSE_ENV === "development")
+) {
+  throw new Error("Production builds refuse development fixture mode (BEACONCHECK_ENV/TRAVERSE_ENV=development).");
 }
 
 const nextConfig: NextConfig = {
