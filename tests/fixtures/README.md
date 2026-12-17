@@ -22,4 +22,4 @@ Add one UTF-8 JSON file per hand-solved case, for example `tests/fixtures/case-0
 
 `expected` must contain independently hand-computed values. `scripts/check_fixtures.py` runs every JSON file and reports each case. It compares values with a fixed 1e-8 absolute tolerance and 1e-10 relative tolerance. A failure is an engine bug: do not alter expected values to make the suite green. Run these fixtures before the general suite when files arrive.
 
-Fixtures must be synthetic, hand-verified, or shared with consent. Do not add client plans, real plan numbers, names, or personal data. No hand-solved fixture has been supplied yet; the fixture check remains blocked on those files.
+Fixtures must be synthetic, hand-verified, or shared with consent. Do not add client plans, real plan numbers, names, or personal data. Analytical hand-solved baseline fixtures are included in this directory and verified by `scripts/check_fixtures.py` and `tests/test_engine.py`.
