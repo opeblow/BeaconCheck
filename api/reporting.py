@@ -63,15 +63,15 @@ def build_pdf(
         leftMargin=14 * mm,
         topMargin=12 * mm,
         bottomMargin=12 * mm,
-        title="Traverse computation sheet" if computation_sheet else "Traverse report",
-        author="Traverse",
+        title="BeaconCheck computation sheet" if computation_sheet else "BeaconCheck report",
+        author="BeaconCheck",
     )
     story: list[Any] = [
         Paragraph("Limits and intended use", styles["Heading2"]),
         Paragraph(escape(limits_statement.strip()), styles["BodyText"]),
         Spacer(1, 4 * mm),
         Paragraph(
-            "Traverse computation sheet" if computation_sheet else "Traverse report",
+            "BeaconCheck computation sheet" if computation_sheet else "BeaconCheck report",
             styles["ReportTitle"],
         ),
         Paragraph(f"Job {escape(job_id)} · Mode {escape(mode)}", styles["BodyText"]),
