@@ -67,14 +67,14 @@ export default function ResultPage() {
   }
   async function report() {
     setBusy(true);
-    try { const { API, authHeaders } = await import("@/lib/api"); const response = await fetch(`${API}/jobs/${jobId}/report`, { method: "POST", headers: authHeaders() }); if (!response.ok) throw new Error((await response.json()).detail ?? "Report could not be generated."); const url = URL.createObjectURL(await response.blob()); const a = document.createElement("a"); a.href = url; a.download = `traverse-${jobId}.pdf`; a.click(); URL.revokeObjectURL(url); }
+    try { const { API, authHeaders } = await import("@/lib/api"); const response = await fetch(`${API}/jobs/${jobId}/report`, { method: "POST", headers: authHeaders() }); if (!response.ok) throw new Error((await response.json()).detail ?? "Report could not be generated."); const url = URL.createObjectURL(await response.blob()); const a = document.createElement("a"); a.href = url; a.download = `beaconcheck-${jobId}.pdf`; a.click(); URL.revokeObjectURL(url); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Report could not be generated."); }
     finally { setBusy(false); }
   }
 
   const result = data?.result?.payload;
   return <>
-    <PageHeading eyebrow="Result · deterministic engine" title="Traverse result." detail="Every displayed number records its confirmed inputs, tolerance, and engine version." />
+    <PageHeading eyebrow="Result · deterministic engine" title="BeaconCheck result." detail="Every displayed number records its confirmed inputs, tolerance, and engine version." />
     {state === "loading" && <StatePanel state="loading" />}
     {state === "empty" && <StatePanel state="empty">Confirm a traverse before computing a result.</StatePanel>}
     {state === "error" && <StatePanel state="error" error={error} retry={() => void load()} />}
