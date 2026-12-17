@@ -21,12 +21,12 @@ This walks the submission checklist in PRD Section 15. Repository completion doe
 - **Nexus coupon and usage proof (15.1):** connect the agent through Nexus and confirm dashboard usage. Earlier phases are not represented as Nexus-built; this session also has no Nexus usage evidence.
 - **Fireworks evaluation:** add `FIREWORKS_API_KEY` and `FIREWORKS_MODEL` to `.env`, then run `python scripts/live_eval.py`. This evaluates the nine synthetic pages by default; no live call is made before that command.
 - **Real sample pages and ground truth:** place source page images in `eval/samples/` as PNG or JPEG and one matching JSON truth file per page in `eval/truth/`; use the field names and structure shown in `eval/README.md`. Use authorized, redacted pages and record their source/permission.
-- **Hand-solved fixtures:** place one JSON case per fixture in `tests/fixtures/` using the exact schema in `tests/fixtures/README.md`, then run `python scripts/check_fixtures.py`. Never adjust expected fixture values to match a failing engine result.
+- **Hand-solved fixtures:** Three analytical hand-solved fixtures (`closed-square-100m.json`, `quadrant-rectangle-80x50m.json`, `bowditch-rectangle-misclosure.json`) are included in `tests/fixtures/` and verified via `python scripts/check_fixtures.py` and `pytest`. To add additional consented field-book cases, place one JSON case per fixture in `tests/fixtures/` using the exact schema in `tests/fixtures/README.md`, then run `python scripts/check_fixtures.py`. Never adjust expected fixture values to match a failing engine result.
 - **Deployment accounts and public submission links (15.3, 15.4, 15.10):** create/connect GitHub, Railway and Vercel accounts and follow `DEPLOY.md`; then check the public repo, deployed URL and links in a logged-out browser. Provide a disposable Postgres URL and run the migration test in `DEPLOY.md` before claiming Postgres verified.
 
-## 3. What only I can do: record the demo, Nexus Analytics and Savings screenshots, HackerSquad submission, measured manual-versus-Traverse timing.
+## 3. What only I can do: record the demo, Nexus Analytics and Savings screenshots, HackerSquad submission, measured manual-versus-BeaconCheck timing.
 
 - Record the demo myself within the official time limit. It should show a real input, review and corrections, computed result, and a verify example using the wrong area/tolerance context. Do not use AI video or AI voice. Include the measured-versus-not-measured evaluation status and timing only after measuring them.
 - Capture and redact Nexus Analytics and Savings screenshots and add the note that links them to verified Nexus usage.
 - Submit the HackerSquad entry before its deadline, choose the permitted track and model category, save a timestamped copy of the final submission, and test all links while logged out.
-- Measure manual-versus-Traverse time on the same real sample and report the method and result.
+- Measure manual-versus-BeaconCheck time on the same real sample and report the method and result.
