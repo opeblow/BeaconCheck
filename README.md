@@ -1,6 +1,6 @@
-﻿# Traverse
+﻿# BeaconCheck
 
-Traverse reads survey field books and plans, extracts closed bearing-and-distance traverses, computes them with a deterministic geodesy engine, and reports verification findings.
+BeaconCheck reads survey field books and plans, extracts closed bearing-and-distance traverses, computes them with a deterministic geodesy engine, and reports verification findings.
 
 **Current status:** Phases 1–7 have passed the repository-local gates described in `BUILD_LOG.md`; Phase 8 readiness actions are documented. Phase 2 live evaluation remains **pending: no API key**. Phase 3 extraction and Phase 4 API lifecycle tests use mock clients; Phase 5 Playwright flows use the explicitly flagged development fixture. No real-model accuracy or latency has been measured and no model has been selected. Postgres migration and cloud deployment remain unverified until run by the owner.
 
@@ -37,7 +37,7 @@ Language models will read images and write explanations. They will not compute o
 
 The deterministic seeded-error tests used 12 distance-slip cases and 12 bearing-slip cases across two analytically closed traverse shapes. The true leg ranked first in 10/12 cases and in the top three in 12/12 for each slip type. These are small synthetic engine checks, not extraction accuracy or field performance measurements. Pytest reports the measured rates when run with `-s`.
 
-The hand-solved fixture test is pending user-provided cases. When they are added under `tests/fixtures/`, run them first; any failure is an engine bug and expected values must not be changed to hide it. Until then, engine checks use analytical cases only.
+The analytical hand-solved fixture suite under `tests/fixtures/` is verified by `python scripts/check_fixtures.py` and `pytest`. Additional consented field-book cases can be added under `tests/fixtures/`; any failure is an engine bug and expected values must not be changed to hide it.
 
 ## Extraction evaluation status
 
@@ -49,13 +49,13 @@ Run `python -m eval.harness --dry-run` to verify data loading and see the unmeas
 
 The 1:5000 value is the configured default stated in the PRD. Its status as a regulatory standard, and any class-specific tolerances, remain unconfirmed; reports must not claim statutory compliance until verified. See [geodesy sources](docs/GEODESY-SOURCES.md).
 
-Traverse cannot confirm registration, ownership, overlaps, or authenticity. A country-boundary plausibility check is not a cadastral check. Consult the State Surveyor-General's office for charting and registration.
+BeaconCheck cannot confirm registration, ownership, overlaps, or authenticity. A country-boundary plausibility check is not a cadastral check. Consult the State Surveyor-General's office for charting and registration.
 
 ## API and local data setup
 
 The API uses Postgres as its production database and applies versioned SQL migrations at startup. Docker is not installed in the current build environment, so SQLite is used only for local tests and development through the same database adapter. `DATABASE_URL` must target Postgres in production. Private images use an S3-compatible object-storage adapter in production and local filesystem storage in development/tests. Auth uses Argon2 password hashes and signed HS256 session tokens; login attempts are rate-limited. Session secrets and provider credentials are never returned in API responses.
 
-Copy `.env.example` to `.env`, then start local development with `uvicorn --env-file .env api.main:create_app --factory`. `APP_ENV=development` and the explicit `TRAVERSE_ENV=development` activate the scripted development fixture; the UI displays a persistent **Development fixture: not a real model result** banner. Production refuses to start with `TRAVERSE_ENV=development` and refuses injected fixture clients. Without `FIREWORKS_API_KEY`, production health reports model access unavailable and extraction returns a specific 503 error; it does not generate placeholder results. Never set the development flag in a production build.
+Copy `.env.example` to `.env`, then start local development with `uvicorn --env-file .env api.main:create_app --factory`. `APP_ENV=development` and the explicit `BEACONCHECK_ENV=development` (or legacy `TRAVERSE_ENV=development`) activate the scripted development fixture; the UI displays a persistent **Development fixture: not a real model result** banner. Production refuses to start with `BEACONCHECK_ENV=development` / `TRAVERSE_ENV=development` and refuses injected fixture clients. Without `FIREWORKS_API_KEY`, production health reports model access unavailable and extraction returns a specific 503 error; it does not generate placeholder results. Never set the development flag in a production build.
 
 The API includes signup/login, health, job creation/listing, signed image upload, SSE extraction progress, job review, field confirmation, engine compute, correction, PDF/CSV export, job deletion, and account/data deletion. See [API implementation](api/main.py) and [Postgres migration](api/migrations/0001_initial.sql).
 
@@ -86,11 +86,11 @@ npm ci
 npm run dev
 ```
 
-For a local fixture banner outside Playwright, create `web/.env.local` with `NEXT_PUBLIC_API_URL=http://127.0.0.1:8000`, `NEXT_PUBLIC_APP_ENV=development`, and `NEXT_PUBLIC_TRAVERSE_ENV=development` to match the API fixture flag.
+For a local fixture banner outside Playwright, create `web/.env.local` with `NEXT_PUBLIC_API_URL=http://127.0.0.1:8000`, `NEXT_PUBLIC_APP_ENV=development`, `NEXT_PUBLIC_BEACONCHECK_ENV=development`, and `NEXT_PUBLIC_TRAVERSE_ENV=development` to match the API fixture flag.
 
 The fixture mode is local development only and always displays **Development fixture: not a real model result**. Production refuses the fixture flag. Production requires PostgreSQL and S3-compatible storage; SQLite and filesystem storage are for local tests/development only. If the Fireworks key is absent, the production API starts, `/health` reports model access unavailable, and extraction returns a specific error. Set `FIREWORKS_API_KEY` and `FIREWORKS_MODEL` in `.env` for live calls; never commit either secret.
 
-Run Python and browser tests from repository root with `python -m pytest -q --basetemp=.test-tmp` and `cd web; npm ci; npm test`. `npm run build` checks the production web build and its fixture-flag refusal. Run the hand-solved cases with `python scripts/check_fixtures.py`; this remains blocked until fixture JSON files are supplied. Run `python scripts/preflight.py` for service/key/test readiness checks. `python scripts/live_eval.py --dry-run` shows the planned request count/cost without provider calls. `python scripts/live_eval.py --max-calls 9` explicitly makes live calls if the key and model are configured. Its hard limit is 100 calls; the per-request cost estimate is only shown when `FIREWORKS_ESTIMATED_USD_PER_CALL` is set to a current price. The synthetic evaluation harness measures neither real-page performance nor survey compliance.
+Run Python and browser tests from repository root with `python -m pytest -q --basetemp=.test-tmp` and `cd web; npm ci; npm test`. `npm run build` checks the production web build and its fixture-flag refusal. Run the hand-solved analytical cases with `python scripts/check_fixtures.py`. Run `python scripts/preflight.py` for service/key/test readiness checks. `python scripts/live_eval.py --dry-run` shows the planned request count/cost without provider calls. `python scripts/live_eval.py --max-calls 9` explicitly makes live calls if the key and model are configured. Its hard limit is 100 calls; the per-request cost estimate is only shown when `FIREWORKS_ESTIMATED_USD_PER_CALL` is set to a current price. The synthetic evaluation harness measures neither real-page performance nor survey compliance.
 
 ### How this was built
 
@@ -106,7 +106,7 @@ Phases 1–5 are earlier repository work: deterministic geodesy, synthetic Phase
 |---|---:|---:|---:|---|
 | Live Fireworks model on synthetic pages | 9 | Not measured | Not measured | Pending: no API key; no model selected |
 | Real or consented sample pages | None supplied | Not measured | Not measured | Pending pages and independent ground truth |
-| Hand-solved engine fixtures | None supplied | Not measured | Not measured | Pending fixture files |
+| Hand-solved analytical engine fixtures | 3 | Exact match (`check_fixtures.py`) | Local | Verified analytical cases in `tests/fixtures/`; real surveyor scans still owner-supplied |
 
 ### Limits
 
