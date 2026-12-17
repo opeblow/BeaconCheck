@@ -38,7 +38,7 @@ from engine.geodesy import (
 from engine.model_client import FireworksModelClient, ModelClient, read_env_file
 
 LIMITS_STATEMENT = (
-    "Traverse cannot confirm registration, ownership, overlaps, or authenticity. "
+    "BeaconCheck cannot confirm registration, ownership, overlaps, or authenticity. "
     "A country-boundary plausibility check is not a cadastral check. "
     "Consult the State Surveyor-General's office for charting and registration."
 )
@@ -156,7 +156,7 @@ class Correction(BaseModel):
 
 def environment_settings() -> Settings:
     app_env = os.getenv("APP_ENV", "production").lower()
-    traverse_env = os.getenv("TRAVERSE_ENV", "production").lower()
+    traverse_env = os.getenv("BEACONCHECK_ENV", os.getenv("TRAVERSE_ENV", "production")).lower()
     secret = os.getenv("SESSION_SECRET")
     if not secret and app_env in {"development", "test"}:
         secret = secrets.token_urlsafe(32)
@@ -185,7 +185,7 @@ def create_app(
         raise RuntimeError("SESSION_SECRET must contain at least 32 bytes in production.")
     if settings.app_env == "production" and settings.traverse_env == "development":
         raise RuntimeError(
-            "Production refuses TRAVERSE_ENV=development; fixture extraction is development-only."
+            "Production refuses development fixture mode (BEACONCHECK_ENV/TRAVERSE_ENV=development)."
         )
     if (
         settings.app_env == "production"
@@ -196,7 +196,9 @@ def create_app(
             "Production only permits the configured Fireworks ModelClient implementation."
         )
     if settings.traverse_env not in {"production", "development", "test"}:
-        raise RuntimeError("TRAVERSE_ENV must be production, development, or test.")
+        raise RuntimeError(
+            "BEACONCHECK_ENV / TRAVERSE_ENV must be production, development, or test."
+        )
     if settings.app_env == "production" and not settings.database_url.startswith(
         ("postgresql://", "postgres://")
     ):
@@ -229,9 +231,9 @@ def create_app(
         if fixture_active
         else FireworksModelClient(settings.fireworks_model or None)
     )
-    app = FastAPI(title="Traverse API", version="1.0.0")
+    app = FastAPI(title="BeaconCheck API", version="1.0.0")
     origins = (
-        [os.getenv("WEB_ORIGIN", "https://traverse.example.com")]
+        [os.getenv("WEB_ORIGIN", "https://beaconcheck.example.com")]
         if settings.app_env == "production"
         else ["http://localhost:3000", "http://127.0.0.1:3000"]
     )
@@ -314,8 +316,11 @@ def create_app(
         }
         db.execute("DELETE FROM results WHERE job_id=?", (job_id,))
         db.execute("DELETE FROM findings WHERE job_id=?", (job_id,))
-        job_meta = db.execute("SELECT mode,verification_inputs FROM jobs WHERE id=?", (job_id,))
+        job_meta = db.execute(
+            "SELECT mode,verification_inputs,tolerance_source FROM jobs WHERE id=?", (job_id,)
+        )
         verify_mode = bool(job_meta and job_meta[0]["mode"] == "verify")
+        tolerance_source = job_meta[0]["tolerance_source"] if job_meta else "job configuration"
         db.execute(
             "INSERT INTO results(id,job_id,misclosure_n,misclosure_e,precision_denominator,area,engine_version,payload,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
             (
@@ -349,7 +354,7 @@ def create_app(
                 db.json_value(
                     {
                         "tolerance": tolerance,
-                        "source": "job configuration",
+                        "source": tolerance_source,
                         "misclosure_m": result.linear_misclosure_m,
                     }
                 ),
@@ -741,7 +746,16 @@ def create_app(
 
             try:
                 content = objects.get(document[0]["storage_key"])
-                filename = "upload.png"
+                ext_map = {
+                    "image/jpeg": "upload.jpg",
+                    "image/jpg": "upload.jpg",
+                    "image/tiff": "upload.tiff",
+                    "image/bmp": "upload.bmp",
+                }
+                filename = ext_map.get(
+                    (document[0].get("content_type") or "").split(";", 1)[0].strip().lower(),
+                    "upload.png",
+                )
                 from engine.extraction import preprocess, validate_upload
 
                 processed = preprocess(validate_upload(content, filename))
@@ -975,7 +989,7 @@ def create_app(
         return Response(
             export_coordinates(payload["adjusted_points_ne_m"]),
             media_type="text/csv",
-            headers={"Content-Disposition": f'attachment; filename="traverse-{job_id}.csv"'},
+            headers={"Content-Disposition": f'attachment; filename="beaconcheck-{job_id}.csv"'},
         )
 
     @app.post("/jobs/{job_id}/import.csv")
@@ -1020,7 +1034,7 @@ def create_app(
         return Response(
             content,
             media_type="application/pdf",
-            headers={"Content-Disposition": f'attachment; filename="traverse-{job_id}.pdf"'},
+            headers={"Content-Disposition": f'attachment; filename="beaconcheck-{job_id}.pdf"'},
         )
 
     @app.get("/jobs/{job_id}/computation.pdf")
@@ -1039,7 +1053,7 @@ def create_app(
             content,
             media_type="application/pdf",
             headers={
-                "Content-Disposition": f'attachment; filename="traverse-{job_id}-computation.pdf"'
+                "Content-Disposition": f'attachment; filename="beaconcheck-{job_id}-computation.pdf"'
             },
         )
 
@@ -1081,4 +1095,4 @@ def create_app(
     return app
 
 
-app = FastAPI(title="Traverse API")
+app = FastAPI(title="BeaconCheck API")
