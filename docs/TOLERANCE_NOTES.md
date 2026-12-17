@@ -1,4 +1,4 @@
-# Traverse tolerance notes
+# BeaconCheck tolerance notes
 
 ## Current default
 
