@@ -1,6 +1,6 @@
 # Deployment runbook
 
-This runbook deploys the Next.js app to Vercel and the API to Railway. Railway hosts the PostgreSQL database and an S3-compatible Bucket. Do not run the production API with `TRAVERSE_ENV=development`. The production build and API reject that fixture flag.
+This runbook deploys the BeaconCheck Next.js app to Vercel and the FastAPI service to Railway. Railway hosts the PostgreSQL database and an S3-compatible Bucket. Do not run the production API with `BEACONCHECK_ENV=development` or `TRAVERSE_ENV=development`. The production build and API reject that fixture flag.
 
 ## 1. Prepare the repository
 
@@ -27,7 +27,8 @@ Railway injects `PORT`. The remaining API variables are:
 | Variable | Value and source |
 |---|---|
 | `APP_ENV` | `production`; set by `.railway/railway.ts`. |
-| `TRAVERSE_ENV` | `production`; set by `.railway/railway.ts`. Never set to `development` in a production service. |
+| `BEACONCHECK_ENV` | `production`; set by `.railway/railway.ts`. Never set to `development` in a production service. |
+| `TRAVERSE_ENV` | `production`; legacy alias set by `.railway/railway.ts`. Never set to `development` in a production service. |
 | `DATABASE_URL` | Railway reference to the PostgreSQL service connection URL. Do not replace with a local SQLite path. |
 | `SESSION_SECRET` | Random secret generated and sealed by `.railway/railway.ts`. Do not reuse or print it. |
 | `OBJECT_STORAGE_ENDPOINT` | Railway Bucket's S3 endpoint. |
@@ -47,9 +48,11 @@ Import the GitHub repository in Vercel. Set the project root directory to `web`;
 
 | Variable | Value and source |
 |---|---|
+| `BEACONCHECK_ENV` | `production`. |
 | `TRAVERSE_ENV` | `production`. |
 | `NEXT_PUBLIC_API_URL` | Public Railway API origin, without a trailing slash. |
 | `NEXT_PUBLIC_APP_ENV` | `production`. |
+| `NEXT_PUBLIC_BEACONCHECK_ENV` | `production`. |
 | `NEXT_PUBLIC_TRAVERSE_ENV` | `production`. |
 
 Deploy. Copy the exact Vercel production origin into the Railway API's `WEB_ORIGIN` variable and redeploy the API. If the API origin or web origin changes, update the corresponding variable and redeploy both services. Verify the app loads while signed out, then verify `GET /health` again.
@@ -59,9 +62,9 @@ Deploy. Copy the exact Vercel production origin into the Railway API's `WEB_ORIG
 The smoke script signs up a temporary account, uploads the synthetic square page and its known truth, runs extraction, checks the returned coordinates, confirms the fields, computes the result, and deletes the temporary account and its data. It requires a working real Fireworks model; it refuses to accept development fixture output. Run from the repository root in PowerShell:
 
 ```powershell
-$env:TRAVERSE_API_URL = "https://YOUR-API-DOMAIN"
+$env:BEACONCHECK_API_URL = "https://YOUR-API-DOMAIN"
 python scripts/post_deploy_smoke.py
-Remove-Item Env:TRAVERSE_API_URL
+Remove-Item Env:BEACONCHECK_API_URL
 ```
 
 If the smoke test fails, keep the deployment unverified and use the returned request/job identifier and Railway logs to diagnose it. Do not include secrets in logs or support messages.
