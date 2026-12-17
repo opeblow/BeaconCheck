@@ -3,9 +3,9 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "traverse-engine"
+name = "beaconcheck"
 version = "0.1.0"
-description = "Deterministic geodesy engine for closed bearing-and-distance traverses"
+description = "BeaconCheck: deterministic geodesy engine and scan verification for closed bearing-and-distance traverses"
 requires-python = ">=3.11"
 dependencies = [
     "numpy>=1.26,<3", "pyproj>=3.6,<4", "opencv-python-headless>=4.9,<6",
