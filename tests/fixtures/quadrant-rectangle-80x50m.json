@@ -1,0 +1,23 @@
+{
+  "case_id": "quadrant-rectangle-80x50m",
+  "source": "independent analytical hand calculation (quadrant-bearing 80 m x 50 m rectangle)",
+  "legs": [
+    {"bearing_dms": "N 90°00'00\" E", "distance_m": 80.0},
+    {"bearing_dms": "S 0°00'00\" E", "distance_m": 50.0},
+    {"bearing_dms": "S 90°00'00\" W", "distance_m": 80.0},
+    {"bearing_dms": "N 0°00'00\" W", "distance_m": 50.0}
+  ],
+  "expected": {
+    "misclosure_n_m": 0.0,
+    "misclosure_e_m": 0.0,
+    "linear_misclosure_m": 0.0,
+    "area_m2": 4000.0,
+    "adjusted_points_ne_m": [
+      [0.0, 0.0],
+      [0.0, 80.0],
+      [-50.0, 80.0],
+      [-50.0, 0.0],
+      [0.0, 0.0]
+    ]
+  }
+}
