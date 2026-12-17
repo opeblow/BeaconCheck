@@ -110,8 +110,17 @@ def test_two_leg_error_reports_no_single_leg_explanation():
     assert not result.single_leg_explanation_found
 
 
-def test_hand_verified_fixture_cases_pending_user_supplied_fixtures():
-    pytest.skip("Awaiting user hand-solved traverses in tests/fixtures/")
+def test_hand_verified_fixture_cases_match_expected_outputs():
+    from pathlib import Path
+
+    from scripts.check_fixtures import run_case
+
+    fixtures = sorted((Path(__file__).resolve().parent / "fixtures").glob("*.json"))
+    if not fixtures:
+        pytest.skip("Awaiting hand-solved traverses in tests/fixtures/")
+    for path in fixtures:
+        problems = run_case(path)
+        assert not problems, f"{path.name}: {problems}"
 
 
 @pytest.mark.parametrize(
