@@ -1,5 +1,5 @@
 {
-  "name": "traverse-railway-iac",
+  "name": "beaconcheck-railway-iac",
   "private": true,
   "type": "module",
   "devDependencies": {
