@@ -26,6 +26,8 @@ export default function HomePage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [dragging, setDragging] = useState(false);
+  const [tolerance, setTolerance] = useState(5000);
+  const [toleranceSource, setToleranceSource] = useState("PRD Section 6 configurable default; not a legal-compliance claim");
   const input = useRef<HTMLInputElement>(null);
 
   async function loadJobs() {
@@ -38,6 +40,10 @@ export default function HomePage() {
   useEffect(() => {
     setState(screenState());
     setSignedIn(Boolean(localStorage.getItem("traverse_session")));
+    const savedTolerance = Number(localStorage.getItem("tolerance"));
+    if (Number.isInteger(savedTolerance) && savedTolerance >= 100 && savedTolerance <= 100000) setTolerance(savedTolerance);
+    const savedSource = localStorage.getItem("tolerance_source");
+    if (savedSource) setToleranceSource(savedSource);
     void loadJobs();
   }, []);
 
@@ -67,7 +73,7 @@ export default function HomePage() {
         start_easting_m: startEasting ? Number(startEasting) : null,
         start_northing_m: startNorthing ? Number(startNorthing) : null,
       } : {};
-      const job = await api<{ id: string; upload_url: string; upload_token: string }>("/jobs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode, ...verification }) });
+      const job = await api<{ id: string; upload_url: string; upload_token: string }>("/jobs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode, tolerance, tolerance_source: toleranceSource, ...verification }) });
       const upload = await fetch(`${API}${job.upload_url}`, { method: "PUT", body: file, headers: { ...authHeaders(), "X-Upload-Token": job.upload_token, "Content-Type": file.type || "image/png", "X-Filename": file.name } });
       if (!upload.ok) { const body = await upload.json().catch(() => ({})); throw new Error(body.detail ?? `Upload failed (${upload.status}).`); }
       setMessage("Reading the page and checking agreement…");
@@ -89,7 +95,7 @@ export default function HomePage() {
   return (
     <>
       <PageHeading eyebrow="Survey computation · Nigeria" title="Your field book, checked." detail="Read every value against its source. Compute only after you confirm the traverse." />
-      {state === "error" && <StatePanel state="error" error="The Traverse API is not responding. Your scan has not been uploaded." retry={() => location.reload()} />}
+      {state === "error" && <StatePanel state="error" error="The BeaconCheck API is not responding. Your scan has not been uploaded." retry={() => location.reload()} />}
       {error && <div className="error-box" role="alert">{error}</div>}
       <div className="grid-2">
         <form className="stack" onSubmit={startJob}>
@@ -133,7 +139,7 @@ export default function HomePage() {
             <div className="panel-title"><div><div className="eyebrow">Recent work</div><h2>Your jobs</h2></div><Link href="/jobs">View all</Link></div>
             {jobs.length === 0 && !full ? <div className="empty-state"><p>No saved jobs yet.</p><p className="small muted">Your completed and in-progress work will appear here.</p></div> : <div>{(full ? [{ id: "e14c8f10-3b5f-4f73-9851-8d7e19e2e41a", status: "review", mode: "surveyor", created_at: "Today", tolerance: 5000 }] : jobs).map((job) => <div className="job-row" key={job.id}><span className="job-id">{job.id.slice(0, 12)}…</span><span>{job.mode}</span><span className="badge">{job.status}</span><Link className="job-action" href={job.status === "computed" ? `/result/${job.id}` : `/review/${job.id}`}>Open</Link></div>)}</div>}
           </section>}
-          <section className="panel"><div className="eyebrow">Configured tolerance</div><div className="metric-value">1:5000</div><p className="small muted" style={{ marginBottom: 0 }}>PRD Section 6 configurable default. This is not a legal-compliance claim.</p></section>
+          <section className="panel"><div className="eyebrow">Configured tolerance</div><div className="metric-value">1:{tolerance}</div><p className="small muted" style={{ marginBottom: 0 }}>{toleranceSource}</p></section>
         </div>
       </div>
     </>
