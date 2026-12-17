@@ -1,1 +1,1 @@
-"""Traverse API application."""
+"""BeaconCheck API application."""
