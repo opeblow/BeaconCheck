@@ -7,15 +7,16 @@ import {
 } from "railway/iac";
 
 export default defineRailway(() => {
-  const database = postgres("Traverse PostgreSQL");
-  const objects = bucket("Traverse private scans", { region: "iad" });
-  const api = service("Traverse API", {
+  const database = postgres("BeaconCheck PostgreSQL");
+  const objects = bucket("BeaconCheck private scans", { region: "iad" });
+  const api = service("BeaconCheck API", {
     build: "python -m pip install .",
     start: "/bin/sh -c 'exec uvicorn api.main:create_app --factory --host 0.0.0.0 --port \"$PORT\"'",
     healthcheck: "/health",
     healthcheckTimeout: 120,
     env: {
       APP_ENV: "production",
+      BEACONCHECK_ENV: "production",
       TRAVERSE_ENV: "production",
       DATABASE_URL: database.env.DATABASE_URL,
       SESSION_SECRET: { generator: "${{secret(64)}}", isSealed: true },
@@ -27,12 +28,12 @@ export default defineRailway(() => {
     },
   });
 
-  return project("Traverse", {
+  return project("BeaconCheck", {
     variables: {
       ignore: [
-        "Traverse API/FIREWORKS_API_KEY",
-        "Traverse API/FIREWORKS_MODEL",
-        "Traverse API/WEB_ORIGIN",
+        "BeaconCheck API/FIREWORKS_API_KEY",
+        "BeaconCheck API/FIREWORKS_MODEL",
+        "BeaconCheck API/WEB_ORIGIN",
       ],
     },
     resources: [database, objects, api],
