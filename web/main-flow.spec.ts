@@ -26,7 +26,7 @@ test("local fixture mode remains labelled through upload, review, compute and re
   await expect(page.getByText(/PRD Section 6/)).toBeVisible();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download PDF report" }).click();
-  expect((await download).suggestedFilename()).toMatch(/traverse-.*\.pdf/);
+  expect((await download).suggestedFilename()).toMatch(/beaconcheck-.*\.pdf/);
 });
 
 test("confirm all stays disabled while an uncertain value is displayed", async ({ page }) => {
@@ -42,8 +42,8 @@ test("production Next.js build refuses the development fixture flag", () => {
     cwd: process.cwd(),
     encoding: "utf8",
     timeout: 60_000,
-    env: { ...process.env, NODE_ENV: "production", TRAVERSE_ENV: "development" },
+    env: { ...process.env, NODE_ENV: "production", BEACONCHECK_ENV: "development", TRAVERSE_ENV: "development" },
   });
-  expect(`${result.stdout ?? ""}\n${result.stderr ?? ""}`).toContain("Production builds refuse TRAVERSE_ENV=development");
+  expect(`${result.stdout ?? ""}\n${result.stderr ?? ""}`).toContain("Production builds refuse development fixture mode");
   expect(result.status).not.toBe(0);
 });
