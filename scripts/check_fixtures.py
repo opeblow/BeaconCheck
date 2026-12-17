@@ -17,6 +17,14 @@ REL_TOL = 1e-10
 
 
 def compare(actual: Any, expected: Any, path: str = "expected") -> list[str]:
+    if isinstance(expected, dict):
+        if not isinstance(actual, dict) or set(actual) != set(expected):
+            return [f"{path}: expected keys {sorted(expected)}, got {actual!r}"]
+        return [
+            problem
+            for key in expected
+            for problem in compare(actual[key], expected[key], f"{path}.{key}")
+        ]
     if isinstance(expected, (int, float)) and not isinstance(expected, bool):
         if isinstance(actual, (int, float)) and math.isclose(
             float(actual), float(expected), rel_tol=REL_TOL, abs_tol=ABS_TOL
