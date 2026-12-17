@@ -1,0 +1,23 @@
+{
+  "case_id": "bowditch-rectangle-misclosure",
+  "source": "independent analytical hand calculation (Bowditch adjustment with 1 m N, -1 m E misclosure)",
+  "legs": [
+    {"bearing_dms": "0d00'00\"", "distance_m": 100.0},
+    {"bearing_dms": "90d00'00\"", "distance_m": 100.0},
+    {"bearing_dms": "180d00'00\"", "distance_m": 99.0},
+    {"bearing_dms": "270d00'00\"", "distance_m": 101.0}
+  ],
+  "expected": {
+    "misclosure_n_m": 1.0,
+    "misclosure_e_m": -1.0,
+    "linear_misclosure_m": 1.4142135623730951,
+    "area_m2": 9999.5,
+    "adjusted_points_ne_m": [
+      [0.0, 0.0],
+      [99.75, 0.25],
+      [99.5, 100.5],
+      [0.2525, 100.7475],
+      [0.0, 0.0]
+    ]
+  }
+}
