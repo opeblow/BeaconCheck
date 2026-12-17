@@ -17,7 +17,7 @@ export function ExportBar({ jobId, onReport }: { jobId: string; onReport: () => 
     const href = URL.createObjectURL(blob);
     const anchor = document.createElement("a"); anchor.href = href; anchor.download = filename; anchor.click(); URL.revokeObjectURL(href);
   }
-  return <div className="export-bar" aria-label="Export options"><button onClick={() => void download(`/jobs/${jobId}/export.csv`, `traverse-${jobId}.csv`, "CSV export")}>Download coordinates CSV</button><button onClick={onReport}>Download PDF report</button><button onClick={() => void download(`/jobs/${jobId}/computation.pdf`, `traverse-${jobId}-computation.pdf`, "Computation sheet")}>Download computation sheet</button><Link href={`/review/${jobId}`}>Back to review</Link></div>;
+  return <div className="export-bar" aria-label="Export options"><button onClick={() => void download(`/jobs/${jobId}/export.csv`, `beaconcheck-${jobId}.csv`, "CSV export")}>Download coordinates CSV</button><button onClick={onReport}>Download PDF report</button><button onClick={() => void download(`/jobs/${jobId}/computation.pdf`, `beaconcheck-${jobId}-computation.pdf`, "Computation sheet")}>Download computation sheet</button><Link href={`/review/${jobId}`}>Back to review</Link></div>;
 }
 
 export function StatePanel({ state, error, retry, children }: { state: string; error?: string; retry?: () => void; children?: React.ReactNode }) {
