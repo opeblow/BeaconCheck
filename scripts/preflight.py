@@ -122,11 +122,11 @@ def main() -> int:
     from api.storage import LocalObjectStorage
 
     app_env = os.getenv("APP_ENV", "production").lower()
-    traverse_env = os.getenv("TRAVERSE_ENV", "production").lower()
+    traverse_env = os.getenv("BEACONCHECK_ENV", os.getenv("TRAVERSE_ENV", "production")).lower()
     report(
         "fixture flag",
         not (app_env == "production" and traverse_env == "development"),
-        f"APP_ENV={app_env}, TRAVERSE_ENV={traverse_env}",
+        f"APP_ENV={app_env}, BEACONCHECK_ENV={traverse_env}",
     )
     report(
         "Fireworks API key",
@@ -162,7 +162,7 @@ def main() -> int:
             client.head_bucket(Bucket=bucket)
             report("object storage reachability", True, "S3-compatible HEAD bucket succeeded")
         else:
-            with tempfile.TemporaryDirectory(prefix="traverse-preflight-") as temp:
+            with tempfile.TemporaryDirectory(prefix="beaconcheck-preflight-") as temp:
                 storage = LocalObjectStorage(Path(temp))
                 storage.put("preflight/check", b"ok")
                 reachable = storage.get("preflight/check") == b"ok"
