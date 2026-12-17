@@ -34,9 +34,9 @@ def request(base: str, path: str, *, method: str = "GET", body: Any = None, head
 
 
 def main() -> int:
-    base = os.getenv("TRAVERSE_API_URL", "").rstrip("/")
+    base = os.getenv("BEACONCHECK_API_URL", os.getenv("TRAVERSE_API_URL", "")).rstrip("/")
     if not base:
-        print("FAIL: set TRAVERSE_API_URL to the deployed API base URL.")
+        print("FAIL: set BEACONCHECK_API_URL to the deployed API base URL.")
         return 2
     image_path = ROOT / "eval" / "samples" / "synthetic_square_wcb_clean.png"
     truth_path = ROOT / "eval" / "truth" / "synthetic_square_wcb_clean.json"
@@ -46,7 +46,7 @@ def main() -> int:
     token = None
     job_id = None
     user_created = False
-    email = f"traverse-smoke-{uuid.uuid4().hex[:12]}@example.com"
+    email = f"beaconcheck-smoke-{uuid.uuid4().hex[:12]}@example.com"
     password = secrets.token_urlsafe(32)
     user_headers = lambda: {"Authorization": f"Bearer {token}"}
     try:
