@@ -190,6 +190,7 @@ def test_full_job_lifecycle_mock_extract_review_compute_report_export_and_delete
         .startswith("text/csv")
     )
     csv_export = client.get(f"/jobs/{job_id}/export.csv", headers=auth(token))
+    assert "beaconcheck-" in csv_export.headers["content-disposition"]
     csv_import = client.post(
         f"/jobs/{job_id}/import.csv",
         headers={**auth(token), "content-type": "text/csv"},
@@ -203,9 +204,11 @@ def test_full_job_lifecycle_mock_extract_review_compute_report_export_and_delete
     assert [[row[1], row[2]] for row in csv_import.json()["coordinates"]] == expected_points
     report = client.post(f"/jobs/{job_id}/report", headers=auth(token))
     assert report.status_code == 200 and report.content.startswith(b"%PDF")
+    assert "beaconcheck-" in report.headers["content-disposition"]
     pdf = pymupdf.open(stream=report.content, filetype="pdf")
     pages_text = [page.get_text() for page in pdf]
     assert pages_text[0].startswith("Limits and intended use")
+    assert "BeaconCheck cannot confirm" in pages_text[0]
     assert "registration, ownership, overlaps, or authenticity" in pages_text[0]
     assert "1:5000" in "\n".join(pages_text)
     assert "PRD Section 6 configurable default" in "\n".join(pages_text)
@@ -309,7 +312,7 @@ def test_production_refuses_development_fixture_flag(tmp_path):
         app_env="production",
         traverse_env="development",
     )
-    with pytest.raises(RuntimeError, match="Production refuses TRAVERSE_ENV=development"):
+    with pytest.raises(RuntimeError, match="Production refuses development fixture mode"):
         create_app(settings)
 
 
@@ -380,6 +383,10 @@ def test_verify_mode_records_area_internal_and_coordinate_findings(tmp_path):
     assert "could not confirm" not in findings["verify_coordinate_system"]["message"]
     assert "could not confirm" in findings["verify_coordinate_system"]["message"].lower()
     assert findings["verify_coordinate_system"]["severity"] == "pass"
+    assert (
+        findings["closure"]["evidence"]["source"]
+        == "PRD Section 6 configurable default; not a legal-compliance claim"
+    )
     assert all(
         "inconsistent with" in item["message"].lower()
         or "could not confirm" in item["message"].lower()
