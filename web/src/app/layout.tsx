@@ -3,8 +3,8 @@ import { AppShell } from "@/components/app-shell";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Traverse | Survey computation",
-  description: "Review and compute a closed survey traverse.",
+  title: "BeaconCheck | Survey verification & computation",
+  description: "Review and compute a closed survey traverse with BeaconCheck.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
