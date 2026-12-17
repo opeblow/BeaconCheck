@@ -8,7 +8,8 @@ import { API, token } from "@/lib/api";
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const fixtureDeclared = process.env.NEXT_PUBLIC_APP_ENV === "development" &&
-    process.env.NEXT_PUBLIC_TRAVERSE_ENV === "development";
+    (process.env.NEXT_PUBLIC_BEACONCHECK_ENV === "development" ||
+      process.env.NEXT_PUBLIC_TRAVERSE_ENV === "development");
   const [fixture, setFixture] = useState(fixtureDeclared);
   const [email, setEmail] = useState("");
   useEffect(() => {
@@ -32,14 +33,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {fixture && <div className="fixture-banner" role="status">Development fixture: not a real model result</div>}
       <header className="topbar">
         <div className="topbar-inner">
-          <Link className="brand" href="/"><span className="brand-mark" aria-hidden="true">▰</span>Traverse</Link>
+          <Link className="brand" href="/"><span className="brand-mark" aria-hidden="true">▰</span>BeaconCheck</Link>
           <nav className="nav" aria-label="Main navigation">
             {links.map(([label, href]) => <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined}>{label}</Link>)}
           </nav>
           {email && <><span className="user-label">{email}</span><button className="sign-out" onClick={() => { localStorage.removeItem("traverse_session"); setEmail(""); window.dispatchEvent(new Event("traverse-auth")); }}>Sign out</button></>}
         </div>
       </header>
-      <main className="main">{children}<footer className="footer-note">Computed values come from the deterministic traverse engine. Reports identify the tolerance and its source. This tool cannot confirm registration, ownership, overlaps, or authenticity.</footer></main>
+      <main className="main">{children}<footer className="footer-note">Computed values come from the BeaconCheck deterministic traverse engine. Reports identify the tolerance and its source. This tool cannot confirm registration, ownership, overlaps, or authenticity.</footer></main>
     </div>
   );
 }
